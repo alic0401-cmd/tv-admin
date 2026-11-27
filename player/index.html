@@ -305,7 +305,7 @@
   'use strict';
 
   /* ───────── 參數 ───────── */
-  var VER = '1.2.1';
+  var VER = '1.2.2';
   var Q = new URLSearchParams(location.search);
   var API = Q.get('api') || '';
   var STORE = Q.get('store') || '';
@@ -362,9 +362,11 @@
       if (!data) {
         var c = store_get(CACHE_KEY);
         if (c) { try { apply(JSON.parse(c)); return; } catch (x) {} }
-        showMsg('正在連線中…', '網路恢復後會自動開始播放');
+        showMsg('正在連線中…', '網路恢復後會自動開始播放（' + lastError.slice(0, 60) + '）');
       }
     }).then(function () {
+      // 還沒有任何資料（剛開機、網路還沒好）→ 20 秒後就再試，不用等一個更新間隔
+      if (!data) { setTimeout(sync, 20000); return; }
       var mins = num(setting('資料更新間隔（分鐘）', 5), 5);
       setTimeout(sync, Math.max(1, mins) * 60000);
     });
