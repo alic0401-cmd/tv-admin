@@ -1,0 +1,838 @@
+<!DOCTYPE html>
+<!-- store-tv-player -->
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>店內電視輪播</title>
+<style>
+  html,body{margin:0;height:100%;background:#000;overflow:hidden;cursor:none;
+    font-family:"Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif;color:#fff;
+    -webkit-user-select:none;user-select:none}
+  #stage{position:fixed;left:0;top:0;right:0;bottom:0;background:#000}
+  body.has-ticker #stage{bottom:7vh}
+  .slide{position:absolute;inset:0;opacity:0;transition:opacity .9s ease;overflow:hidden;background:#000}
+  .slide.show{opacity:1}
+  .slide .bg{position:absolute;inset:-6%;background-size:cover;background-position:center;
+    filter:blur(48px) brightness(.42) saturate(1.2)}
+  .slide img.fg,.slide video.fg{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
+  .slide .yt,.slide .yt iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+
+  /* 跑馬燈 */
+  #ticker{position:fixed;left:0;right:0;bottom:0;height:7vh;display:none;align-items:center;overflow:hidden;
+    background:linear-gradient(#b3000c,#8a0009);border-top:.4vh solid #ffd34d;z-index:5}
+  body.has-ticker #ticker{display:flex}
+  #ticker .run{white-space:nowrap;font-size:4.2vh;font-weight:800;letter-spacing:.1em;color:#fff;
+    padding-left:100vw;animation:tick linear infinite;will-change:transform}
+  @keyframes tick{from{transform:translateX(0)}to{transform:translateX(-100%)}}
+
+  /* 訊息畫面（暫停、沒有內容、連不上） */
+  #msg{position:fixed;inset:0;display:none;align-items:center;justify-content:center;flex-direction:column;
+    background:#0b1530;z-index:4;text-align:center}
+  #msg.on{display:flex}
+  #msg .t{font-size:6vh;font-weight:800}
+  #msg .s{font-size:3vh;opacity:.7;margin-top:2vh}
+
+  /* 開獎頁 */
+  .draw{position:absolute;inset:0;background:radial-gradient(ellipse at 30% 20%,#1c3d8f 0%,#0a1638 60%,#060c22 100%);
+    display:flex;flex-direction:column;padding:4vh 4vw;box-sizing:border-box}
+  .draw .head{display:flex;align-items:center;gap:2.5vw;border-bottom:.4vh solid rgba(255,211,77,.6);padding-bottom:1.6vh;white-space:nowrap}
+  .draw .head>*{flex:none}
+  .draw .game{font-size:9vh;font-weight:900;color:#ffd34d;letter-spacing:.08em}
+  .draw .period{font-size:4.6vh;font-weight:700}
+  .draw .date{font-size:4.6vh;opacity:.85;margin-left:auto}
+  .draw .latest{display:flex;align-items:center;gap:2vw;margin:2.6vh 0 4.6vh;flex-wrap:nowrap}
+  .draw .lbl{font-size:4vh;font-weight:700;opacity:.9;margin-right:1vw;white-space:nowrap}
+  .ball{width:14vh;height:14vh;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:7.4vh;font-weight:900;color:#111;flex:none;
+    background:radial-gradient(circle at 35% 30%,#fff 0%,#ffe680 35%,#f2b705 100%);box-shadow:0 .8vh 2vh rgba(0,0,0,.5)}
+  .ball.sp{background:radial-gradient(circle at 35% 30%,#fff 0%,#ff9a9a 35%,#d8001c 100%);color:#fff}
+  .plus{font-size:6vh;font-weight:900;opacity:.8}
+  .draw .stats{display:flex;gap:3vw;flex:1;min-height:0}
+  .draw .box{flex:1;background:rgba(255,255,255,.07);border-radius:2vh;padding:2vh 2vw;display:flex;flex-direction:column}
+  .draw .box h3{margin:0 0 1.2vh;font-size:4.4vh;font-weight:800}
+  .draw .box h3 small{font-size:2.8vh;font-weight:500;opacity:.75;margin-left:1vw}
+  .draw .grid{display:grid;grid-template-columns:repeat(5,1fr);gap:1.4vh 1.2vw;flex:1;align-content:center}
+  .draw .cell{display:flex;flex-direction:column;align-items:center}
+  .draw .cell .n{width:8.8vh;height:8.8vh;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    font-size:5.2vh;font-weight:900;background:#fff;color:#0a1638}
+  .draw .hot .cell .n{background:#ffcf33}
+  .draw .cold .cell .n{background:#8fd3ff}
+  .draw .cell .c{font-size:3vh;margin-top:.6vh;font-weight:700}
+  .draw .note{position:absolute;right:2vw;bottom:1.4vh;font-size:2.2vh;opacity:.55}
+  .draw .bonus{background:#ffd34d;color:#7a0010;font-size:3.8vh;font-weight:900;text-align:center;
+    padding:1vh 2vw;border-radius:1.2vh;margin-top:1.6vh;line-height:1.3}
+  .draw.has-bonus .ball{width:12.4vh;height:12.4vh;font-size:6.6vh}
+  .draw.has-bonus .latest{margin:1.8vh 0 4vh}
+  .sp-wrap{position:relative}
+  .sp-wrap .sl{position:absolute;left:0;right:0;top:100%;text-align:center;font-size:2.6vh;font-weight:700;margin-top:.6vh;opacity:.9;white-space:nowrap}
+  /* 3星4星 */
+  .digits{flex:1;display:flex;flex-direction:column;justify-content:center;gap:1.6vh;margin-top:2vh}
+  .drow{display:grid;grid-template-columns:22vw 1fr 1fr;align-items:center;background:rgba(255,255,255,.07);
+    border-radius:1.6vh;padding:1.4vh 2vw}
+  .drow.first{background:rgba(255,211,77,.16);outline:.3vh solid rgba(255,211,77,.6)}
+  .drow .pd{font-size:3.4vh;font-weight:700;line-height:1.25}
+  .drow .pd small{display:block;font-size:2.6vh;opacity:.75;font-weight:500}
+  .drow .dg{display:flex;align-items:center;gap:.8vw}
+  .drow .dg b{font-size:3vh;margin-right:1vw;opacity:.85;white-space:nowrap}
+  .dball{width:8.6vh;height:8.6vh;border-radius:1.4vh;display:flex;align-items:center;justify-content:center;
+    font-size:6vh;font-weight:900;background:#fff;color:#0a1638}
+  .drow.first .dball{background:#ffd34d;width:10.4vh;height:10.4vh;font-size:7.4vh}
+  .dhead{display:grid;grid-template-columns:22vw 1fr 1fr;padding:0 2vw;font-size:3.4vh;font-weight:800;color:#ffd34d}
+
+  /* 全彩種最新開獎（一頁看全部）— 金黃招財配色 */
+  .sum{position:absolute;inset:0;overflow:hidden;color:#5a0010;
+    background:radial-gradient(ellipse at 50% 0%,#fff7c2 0%,#ffe066 28%,#ffc21a 62%,#f39c00 100%);
+    display:flex;flex-direction:column;padding:3vh 3.2vw 2.6vh;box-sizing:border-box}
+  .sum::before{content:"";position:absolute;inset:-40%;z-index:0;opacity:.22;
+    background:repeating-conic-gradient(from 0deg at 50% 0%,#fff 0deg 6deg,transparent 6deg 14deg)}
+  .sum>*{position:relative;z-index:1}
+  .sum .top{display:flex;align-items:center;gap:2vw;padding-bottom:1.2vh;margin-bottom:1.6vh;border-bottom:.5vh solid #c8001a}
+  .sum .top h2{margin:0;font-size:7.4vh;font-weight:900;letter-spacing:.12em;color:#c8001a;
+    text-shadow:0 .35vh 0 #fff3b0,0 .8vh 1.6vh rgba(150,60,0,.35)}
+  .sum .top span{font-size:3vh;font-weight:700;margin-left:auto;color:#7a2a00}
+  .sum .rows{flex:1;display:flex;flex-direction:column;gap:1.3vh;min-height:0}
+  .srow{flex:1;display:grid;grid-template-columns:19vw 17vw 1fr;align-items:center;min-height:0;
+    background:linear-gradient(180deg,#fffdf2,#fff3cc);border-radius:1.8vh;padding:0 2vw;
+    border:.35vh solid rgba(200,0,26,.35);box-shadow:0 .6vh 1.4vh rgba(150,60,0,.25)}
+  .srow .g{font-size:5.6vh;font-weight:900;letter-spacing:.06em;color:#c8001a}
+  .srow .pd{font-size:2.8vh;line-height:1.35;color:#6b3b00}
+  .srow .pd b{display:block;font-size:3.2vh;color:#3d1a00}
+  .srow .bs{display:flex;align-items:center;gap:1.1vw}
+  .sb{width:11vh;height:11vh;border-radius:50%;display:flex;align-items:center;justify-content:center;flex:none;
+    font-size:6vh;font-weight:900;color:#fff;text-shadow:0 .3vh .4vh rgba(0,0,0,.35);
+    background:radial-gradient(circle at 35% 28%,#ff8a8a 0%,#e3001b 45%,#8e0010 100%);box-shadow:0 .6vh 1.2vh rgba(120,0,0,.4)}
+  .sb.sp{background:radial-gradient(circle at 35% 28%,#9fd0ff 0%,#1b5fd6 45%,#0b2e78 100%)}
+  .sb.dg{border-radius:1.6vh;background:linear-gradient(180deg,#d8001c,#8e0010);color:#ffe066}
+  .srow .plus{font-size:4.6vh;font-weight:900;color:#c8001a}
+  .srow .sl{font-size:2.4vh;font-weight:800;color:#1b5fd6;writing-mode:vertical-rl;letter-spacing:.2em;margin-left:-.4vw}
+  .sum .note{position:absolute;right:2vw;bottom:.8vh;font-size:2vh;color:#7a2a00;opacity:.7}
+
+  /* 頭獎累積 — 金色放射光芒 */
+  .jp{position:absolute;inset:0;overflow:hidden;text-align:center;
+    background:radial-gradient(circle at 50% 42%,#fffbe0 0%,#ffe066 22%,#ffb300 55%,#d97a00 100%);
+    display:flex;flex-direction:column;padding:3.4vh 3.2vw;box-sizing:border-box}
+  .jp::before{content:"";position:absolute;inset:-60%;z-index:0;opacity:.35;
+    background:repeating-conic-gradient(from 0deg at 50% 50%,#fff 0deg 5deg,transparent 5deg 12deg);animation:spin 90s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .jp>*{position:relative;z-index:1}
+  .jp h2{margin:0 0 2.6vh;font-size:8vh;font-weight:900;letter-spacing:.16em;color:#c8001a;
+    text-shadow:0 .4vh 0 #fff3b0,0 1vh 2vh rgba(140,40,0,.4)}
+  .jp .cards{flex:1;display:flex;gap:2.4vw;min-height:0;padding-top:1vh}
+  .jc{flex:1 1 0;min-width:0;border-radius:2.6vh;padding:3vh 1.6vw;display:flex;flex-direction:column;align-items:center;justify-content:center;position:relative;
+    background:linear-gradient(180deg,#d6001c 0%,#9a0012 60%,#6e000d 100%);color:#fff;
+    border:.6vh solid #ffd34d;box-shadow:0 1.2vh 3vh rgba(120,30,0,.45),inset 0 0 4vh rgba(255,211,77,.25)}
+  .jc .g{font-size:7vh;font-weight:900;letter-spacing:.08em}
+  .jc .lbl{font-size:4.2vh;font-weight:900;margin-top:1.8vh;color:#7a0010;background:linear-gradient(180deg,#fff6c4,#ffd34d);
+    border-radius:5vh;padding:.4vh 2vw;box-shadow:0 .4vh .8vh rgba(0,0,0,.3)}
+  .jc .amt{display:flex;align-items:baseline;justify-content:center;gap:.4vw;margin:1.4vh 0 2vh;
+    filter:drop-shadow(0 0 .25vh #4a0008) drop-shadow(0 0 .25vh #4a0008) drop-shadow(0 0 .25vh #4a0008) drop-shadow(0 0 .25vh #4a0008)
+      drop-shadow(0 0 3vh rgba(255,230,120,.75)) drop-shadow(0 1vh 1.2vh rgba(0,0,0,.5))}
+  .jc .amt b{font-size:21vh;font-weight:900;line-height:1;letter-spacing:-.03em;color:#ffd34d;
+    background:linear-gradient(180deg,#ffffff 0%,#fff4b0 22%,#ffd21f 48%,#ff9a00 52%,#ffe46a 78%,#fff8d0 100%);
+    -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+  .jc .amt i{font-style:normal;font-size:9vh;font-weight:900;color:#fff}
+  .jc .amt.small b{font-size:13.5vh}
+  .jc .next{font-size:3.4vh;font-weight:800;color:#5a0010;background:#ffe066;border-radius:1.2vh;padding:1vh 1.6vw}
+  .jc .bonus{position:absolute;top:-2.6vh;left:50%;transform:translateX(-50%);white-space:nowrap;background:#fff;color:#c8001a;
+    font-size:3.2vh;font-weight:900;padding:.6vh 1.6vw;border-radius:1.2vh;border:.4vh solid #ffd34d;box-shadow:0 .6vh 1.4vh rgba(0,0,0,.3)}
+  .jc.hot{box-shadow:0 0 0 .5vh #fff,0 1.2vh 3vh rgba(120,30,0,.45),0 0 5vh rgba(255,255,255,.6)}
+  .jp .note{position:absolute;right:2vw;bottom:.8vh;font-size:2vh;color:#5a0010;opacity:.7}
+
+  /* 台灣彩券官方 logo */
+  .lg{height:9vh;max-width:100%;object-fit:contain;display:block}
+  .lgp{display:inline-flex;align-items:center;justify-content:center;background:#fff;border-radius:1.6vh;padding:.8vh 1.2vw;
+    box-shadow:0 .5vh 1.2vh rgba(0,0,0,.25)}
+  .lgp .lg{height:8vh}
+  .jc .g .lg{height:17vh;max-width:100%;filter:drop-shadow(0 0 .22vh #fff) drop-shadow(0 0 .22vh #fff) drop-shadow(0 0 .22vh #fff) drop-shadow(0 0 .22vh #fff) drop-shadow(0 .8vh 1vh rgba(0,0,0,.4))}
+  .draw .head .lgp .lg{height:9vh}
+  .sc .top .lg{height:11vh;filter:drop-shadow(0 0 .22vh #fff) drop-shadow(0 0 .22vh #fff) drop-shadow(0 0 .22vh #fff) drop-shadow(0 0 .22vh #fff) drop-shadow(0 .6vh .8vh rgba(120,40,0,.4))}
+
+  /* 刮刮樂 — 熱賣新品＋即將上市 */
+  .sc{position:absolute;inset:0;overflow:hidden;color:#5a0010;display:flex;flex-direction:column;padding:2.8vh 3vw 2.4vh;box-sizing:border-box;
+    background:radial-gradient(ellipse at 50% 0%,#fff7c2 0%,#ffe066 30%,#ffc21a 65%,#f39c00 100%)}
+  .sc::before{content:"";position:absolute;inset:-40%;z-index:0;opacity:.2;
+    background:repeating-conic-gradient(from 0deg at 50% 0%,#fff 0deg 6deg,transparent 6deg 14deg)}
+  .sc>*{position:relative;z-index:1}
+  .sc .top{display:flex;align-items:center;gap:1.6vw;margin-bottom:1.8vh}
+  .sc .top h2{margin:0;font-size:7vh;font-weight:900;letter-spacing:.1em;color:#c8001a;text-shadow:0 .35vh 0 #fff3b0,0 .8vh 1.6vh rgba(150,60,0,.35)}
+  .sc .top .tag{background:#c8001a;color:#ffe066;font-size:3.2vh;font-weight:900;padding:.6vh 1.4vw;border-radius:1.2vh}
+  .sc .top .src{margin-left:auto;font-size:2.4vh;font-weight:700;color:#7a2a00}
+  .sc .hot{flex:1;display:flex;gap:2vw;min-height:0}
+  .hc{flex:1;display:flex;flex-direction:column;gap:1.4vh;background:linear-gradient(180deg,#fffdf2,#fff1c2);border-radius:2.2vh;
+    padding:1.8vh 1.4vw;border:.4vh solid rgba(200,0,26,.4);box-shadow:0 .8vh 1.8vh rgba(150,60,0,.28);min-width:0}
+  .hc .pic{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+  .hc .pic img{max-width:100%;max-height:100%;object-fit:contain;border-radius:1.2vh;box-shadow:0 .8vh 1.6vh rgba(0,0,0,.35);background:#fff}
+  .hc .info{flex:none;display:flex;flex-direction:column;gap:.8vh}
+  .hc .r1{display:flex;align-items:center;justify-content:space-between;gap:1vw}
+  .hc .nm{font-size:5vh;font-weight:900;color:#c8001a;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hc .pr{flex:none;font-size:4vh;font-weight:900;color:#fff;background:#c8001a;border-radius:1.2vh;padding:.3vh 1vw}
+  .hc .r2{display:flex;align-items:baseline;justify-content:space-between;font-size:3vh;font-weight:800;color:#5a2a00;white-space:nowrap}
+  .hc .r2 b{font-size:4.6vh;font-weight:900;color:#c8001a;margin-left:.4vw}
+  .sc .soon{margin-top:1.8vh;display:flex;align-items:center;gap:1.6vw;background:#c8001a;color:#fff;border-radius:1.8vh;padding:1.2vh 1.6vw}
+  .sc .soon .lb{font-size:3.6vh;font-weight:900;color:#ffe066;white-space:nowrap}
+  .sc .soon .it{display:flex;align-items:center;gap:.8vw;font-size:3.2vh;font-weight:800;white-space:nowrap}
+  .sc .soon .it img{height:9vh;aspect-ratio:2/3;object-fit:contain;background:#fff;border-radius:.6vh;border:.25vh solid #ffe066}
+  .sc .soon .it small{display:block;font-size:2.4vh;font-weight:700;color:#ffe9a6}
+
+
+  /* 刮刮樂 — 官方宣傳圖＋熱賣中／即將上市 */
+  .sb2 .main{flex:1;display:flex;gap:1.6vw;min-height:0}
+  .sb2 .left{flex:none;width:60vw;display:flex;flex-direction:column;gap:1.6vh;min-height:0}
+  .sb2 .left:has(> .ban:only-child){justify-content:center}
+  .sb2 .ban{border-radius:2.4vh;overflow:hidden;border:.6vh solid #fff;box-shadow:0 1.2vh 3vh rgba(120,40,0,.4);background:#fff;flex:none}
+  .sb2 .ban img{display:block;width:100%;height:auto}
+  .sb2 .side{flex:1;display:flex;flex-direction:column;min-width:0;min-height:0}
+  .sb2 h3{margin:0;font-size:3.6vh;font-weight:900;color:#fff;background:#c8001a;padding:.8vh 1.2vw;text-align:center;letter-spacing:.2em;border-radius:1.4vh 1.4vh 0 0}
+  .sb2 .list{flex:1;display:flex;flex-direction:column;background:rgba(255,253,242,.95);border-radius:0 0 1.4vh 1.4vh;box-shadow:0 .6vh 1.4vh rgba(150,60,0,.25);min-height:0;overflow:hidden}
+  .sb2 .li{flex:1;min-height:0;display:flex;gap:1vw;align-items:center;padding:1vh 1vw;border-top:.2vh solid rgba(200,0,26,.18)}
+  .sb2 .li:first-child{border-top:0}
+  .sb2 .li img{height:100%;max-height:19vh;max-width:40%;object-fit:contain;border-radius:.8vh;box-shadow:0 .5vh 1vh rgba(0,0,0,.3);background:#fff;flex:none}
+  .sb2 .tx{min-width:0;flex:1;display:flex;flex-direction:column;gap:.5vh}
+  .sb2 .tx b{display:flex;justify-content:space-between;align-items:center;gap:.6vw;font-size:3.8vh;font-weight:900;color:#c8001a;white-space:nowrap}
+  .sb2 .tx b i{font-style:normal;font-size:3vh;color:#fff;background:#c8001a;border-radius:1vh;padding:0 .7vw}
+  .sb2 .tx span{font-size:2.5vh;font-weight:700;color:#5a2a00;line-height:1.35}
+  .sb2 .li.cur{background:#ffe066;box-shadow:inset .7vw 0 0 #c8001a}
+  .sb2 .sn{flex:1;display:flex;flex-direction:column;min-height:0}
+  .sb2 .sn h3{background:#1b5fd6}
+  .sb2 .sn .list{flex-direction:row}
+  .sb2 .sn .li{border-top:0}
+  .sb2 .sn .li+.li{border-left:.2vh solid rgba(27,95,214,.25)}
+  .sb2 .sn .tx b{color:#1b5fd6}.sb2 .sn .tx b i{background:#1b5fd6}
+  .sb2 .note{text-align:center;font-size:2.1vh;color:#7a2a00;margin-top:1vh}
+
+  /* 刮刮樂 — 即將上市專頁（一頁最多 4 款） */
+  .ss .grid{flex:1;display:flex;gap:2vw;min-height:0;justify-content:center}
+  .ss .card{flex:0 1 22vw;display:flex;flex-direction:column;align-items:center;gap:1.2vh;min-width:0;background:rgba(255,253,242,.95);
+    border-radius:2vh;padding:2vh 1.2vw;box-shadow:0 .8vh 1.8vh rgba(150,60,0,.28);border:.4vh solid rgba(27,95,214,.45)}
+  .ss .card .im{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;width:100%}
+  .ss .card img{max-width:100%;max-height:100%;object-fit:contain;border-radius:1vh;box-shadow:0 .8vh 1.6vh rgba(0,0,0,.35);background:#fff}
+  .ss .card .nm{font-size:4.4vh;font-weight:900;color:#1b5fd6;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .ss .card .r{display:flex;gap:.8vw;align-items:center;font-size:3vh;font-weight:800;color:#5a2a00;white-space:nowrap}
+  .ss .card .r i{font-style:normal;color:#fff;background:#1b5fd6;border-radius:1vh;padding:.2vh .8vw;font-size:3.4vh;font-weight:900}
+  .ss .card .dt{font-size:3vh;font-weight:900;color:#fff;background:#c8001a;border-radius:1vh;padding:.4vh 1.2vw}
+  .ss .top .tag.blue{background:#1b5fd6;color:#fff}
+
+  /* 刮刮樂 — 高額主力（$1000／$2000，過年用） */
+  .pm{position:absolute;inset:0;overflow:hidden;display:flex;flex-direction:column;padding:2.8vh 3vw 2.2vh;box-sizing:border-box;color:#fff;
+    background:radial-gradient(circle at 50% 40%,#e8102a 0%,#b0001a 45%,#6a000c 100%)}
+  .pm::before{content:"";position:absolute;inset:-60%;z-index:0;opacity:.16;
+    background:repeating-conic-gradient(from 0deg at 50% 45%,#ffd34d 0deg 5deg,transparent 5deg 12deg);animation:spin 120s linear infinite}
+  .pm>*{position:relative;z-index:1}
+  .pm .top{display:flex;align-items:center;gap:1.6vw;margin-bottom:2vh}
+  .pm .top .lg{height:11vh;filter:drop-shadow(0 0 .22vh #fff) drop-shadow(0 0 .22vh #fff) drop-shadow(0 0 .22vh #fff) drop-shadow(0 .6vh .8vh rgba(0,0,0,.4))}
+  .pm .top h2{margin:0;font-size:8vh;font-weight:900;letter-spacing:.12em;color:#ffd34d;
+    text-shadow:0 .4vh 0 #7a0010,0 0 2.4vh rgba(255,211,77,.6)}
+  .pm .top .src{margin-left:auto;font-size:2.4vh;font-weight:700;color:#ffe9a6}
+  .pm .row{flex:1;display:flex;gap:3vw;min-height:0;justify-content:center}
+  .pm .it{flex:0 1 44vw;display:flex;gap:2vw;align-items:center;min-width:0;border-radius:2.6vh;padding:2.4vh 1.8vw;
+    background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(0,0,0,.18));border:.5vh solid #ffd34d;box-shadow:0 1.2vh 3vh rgba(0,0,0,.4),inset 0 0 4vh rgba(255,211,77,.2)}
+  .pm.one .it{flex-basis:70vw}
+  .pm:not(.one) .it{flex-direction:column;gap:1.2vh;padding:2vh 1.4vw}
+  .pm:not(.one) .it .im{flex:1;min-height:0;height:auto;max-width:100%;justify-content:center}
+  .pm:not(.one) .inf{flex:none;gap:.8vh;width:100%}
+  .pm:not(.one) .inf .hd{display:flex;align-items:center;justify-content:center;gap:1.2vw}
+  .pm:not(.one) .nm{font-size:5vh}.pm:not(.one) .pr{font-size:4.6vh}
+  .pm:not(.one) .amt b{font-size:11vh}.pm:not(.one) .amt i{font-size:6vh}
+  .pm:not(.one) .ft{display:flex;align-items:center;justify-content:center;gap:1.4vw}
+  .pm .dt,.pm .nm{white-space:nowrap}
+  .pm .it .im{flex:none;height:100%;max-width:55%;display:flex;align-items:center}
+  .pm .it img{max-height:100%;max-width:100%;object-fit:contain;border-radius:1.4vh;box-shadow:0 1.2vh 2.4vh rgba(0,0,0,.5);background:#fff}
+  .pm .inf{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:1.6vh;text-align:center}
+  .pm .nm{font-size:6vh;font-weight:900;color:#fff;line-height:1.15;text-shadow:0 .4vh .8vh rgba(0,0,0,.4)}
+  .pm .pr{font-size:6vh;font-weight:900;color:#7a0010;background:linear-gradient(180deg,#fff6c4,#ffd34d 55%,#f0a800);border-radius:1.6vh;padding:.4vh 1.6vw;box-shadow:0 .6vh 1.2vh rgba(0,0,0,.35)}
+  .pm .lb{font-size:3.6vh;font-weight:800;color:#ffe9a6}
+  .pm .amt{display:flex;align-items:baseline;gap:.4vw;
+    filter:drop-shadow(0 0 .25vh #4a0008) drop-shadow(0 0 .25vh #4a0008) drop-shadow(0 0 .25vh #4a0008) drop-shadow(0 0 3vh rgba(255,230,120,.7))}
+  .pm .amt b{font-size:13vh;font-weight:900;line-height:1;letter-spacing:-.02em;color:#ffd34d;
+    background:linear-gradient(180deg,#fff 0%,#fff4b0 22%,#ffd21f 48%,#ff9a00 52%,#ffe46a 78%,#fff8d0 100%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+  .pm.one .amt b{font-size:17vh}
+  .pm .amt i{font-style:normal;font-size:7vh;font-weight:900;color:#fff}
+  .pm .od{font-size:3.2vh;font-weight:800;color:#fff}
+  .pm .dt{font-size:3.4vh;font-weight:900;color:#7a0010;background:#fff;border-radius:1.2vh;padding:.5vh 1.4vw}
+  .pm .note{text-align:center;font-size:2.1vh;color:#ffe9a6;margin-top:1.4vh}
+
+  /* 刮刮樂 — 熱賣一覽 */
+  .sa .grid{flex:1;display:grid;grid-template-columns:repeat(6,1fr);grid-auto-rows:1fr;gap:1.6vh 1.2vw;min-height:0}
+  .sa .cell{display:flex;flex-direction:column;align-items:center;min-height:0;background:rgba(255,253,242,.92);border-radius:1.4vh;
+    padding:1vh .6vw;box-shadow:0 .5vh 1.2vh rgba(150,60,0,.22)}
+  .sa .cell .im{position:relative;flex:1;min-height:0;aspect-ratio:2/3}
+  .sa .cell img{width:100%;height:100%;object-fit:contain;border-radius:.8vh}
+  .sa .cell .pp{position:absolute;right:-.6vw;top:-.8vh;font-size:2.6vh;font-weight:900;color:#fff;border-radius:1vh;padding:.2vh .6vw;box-shadow:0 .3vh .6vh rgba(0,0,0,.3)}
+  .pp.m100{background:#1a7f37}.pp.m200{background:#c8001a}.pp.m300{background:#7b2cbf}.pp.m500{background:#1b5fd6}.pp.m1000{background:#111;color:#ffd34d}
+  .sa .cell .cn{margin-top:.8vh;font-size:2.8vh;font-weight:900;color:#5a0010;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
+  .sa .cell .cf{font-size:2.3vh;font-weight:700;color:#c8001a}
+
+  /* 加碼活動介紹（官網新聞稿海報＋重點） */
+  .pr2{position:absolute;inset:0;overflow:hidden;display:flex;flex-direction:column;padding:2.6vh 3vw 2.2vh;box-sizing:border-box;color:#fff;
+    background:radial-gradient(circle at 30% 30%,#e8102a 0%,#b0001a 50%,#6a000c 100%)}
+  .pr2::before{content:"";position:absolute;inset:-60%;z-index:0;opacity:.14;
+    background:repeating-conic-gradient(from 0deg at 50% 45%,#ffd34d 0deg 5deg,transparent 5deg 12deg);animation:spin 120s linear infinite}
+  .pr2>*{position:relative;z-index:1}
+  .pr2 .top{display:flex;align-items:center;gap:1.6vw;margin-bottom:2vh}
+  .pr2 .top .tag{background:#ffd34d;color:#7a0010;font-size:4vh;font-weight:900;padding:.6vh 1.6vw;border-radius:1.4vh;white-space:nowrap}
+  .pr2 .top h2{margin:0;font-size:5.4vh;font-weight:900;line-height:1.2;color:#fff;text-shadow:0 .4vh .8vh rgba(0,0,0,.4);
+    display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .pr2 .main{flex:1;display:flex;gap:2.4vw;min-height:0}
+  .pr2 .pic{flex:none;max-width:58vw;display:flex;align-items:center;justify-content:center;min-height:0}
+  .pr2 .pic img{max-width:100%;max-height:100%;object-fit:contain;border-radius:1.8vh;border:.5vh solid #ffd34d;box-shadow:0 1.2vh 3vh rgba(0,0,0,.45);background:#fff}
+  .pr2 .side{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center;gap:2vh}
+  .pr2 .per{font-size:4.2vh;font-weight:900;color:#7a0010;background:linear-gradient(180deg,#fff6c4,#ffd34d 60%,#f0a800);border-radius:1.6vh;padding:1vh 1.6vw;text-align:center}
+  .pr2 .ln{background:rgba(255,255,255,.12);border:.3vh solid rgba(255,211,77,.7);border-radius:1.6vh;padding:1.4vh 1.4vw}
+  .pr2 .ln b{display:block;font-size:4.4vh;font-weight:900;color:#ffd34d;line-height:1.2}
+  .pr2 .ln span{display:block;font-size:3.2vh;font-weight:700;margin-top:.4vh}
+  .pr2.nopic .side{max-width:70vw;margin:0 auto}
+  .pr2 .note{text-align:center;font-size:2.1vh;color:#ffe9a6;margin-top:1.4vh}
+  /* 新聞稿海報 */
+  .np .pic{flex:1;max-width:none}
+  .np .top h2{font-size:4.6vh}
+  .np .top .dt{margin-left:auto;font-size:3vh;font-weight:800;color:#ffe9a6;white-space:nowrap}
+
+  /* 隱藏資訊面板：遙控器 OK 鍵連按 5 下 */
+  #info{position:fixed;left:2vw;top:2vh;z-index:9;display:none;background:rgba(0,0,0,.85);border:1px solid #555;
+    border-radius:1vh;padding:2vh 2vw;font-size:2.4vh;line-height:1.6;white-space:pre-wrap;max-width:60vw}
+  #info.on{display:block}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="ticker"><div class="run" id="tickerRun"></div></div>
+<div id="msg"><div class="t" id="msgT"></div><div class="s" id="msgS"></div></div>
+<div id="info"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ───────── 參數 ───────── */
+  var VER = '1.2.0';
+  var Q = new URLSearchParams(location.search);
+  var API = Q.get('api') || '';
+  var STORE = Q.get('store') || '';
+  var DEMO = !API;
+  var CACHE_KEY = 'tvSignage.cache.' + STORE;
+  var DEV_KEY = 'tvSignage.device';
+  var RELOAD_KEY = 'tvSignage.dailyReload';
+
+  var stage = document.getElementById('stage');
+  var data = null, playlist = [], idx = -1, current = null, advanceTimer = null;
+  var failStreak = 0, lastAdvanceAt = Date.now(), lastSyncOk = '', lastError = '';
+  var reloadTokenAtStart = null;
+  var drawCursor = 0;
+
+  function store_get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
+  function store_set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
+
+  var deviceId = Q.get('dev') || store_get(DEV_KEY);
+  if (!deviceId) { deviceId = 'TV-' + Math.random().toString(36).slice(2, 8).toUpperCase(); store_set(DEV_KEY, deviceId); }
+
+  function todayTW() { return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Taipei' }).format(new Date()); }
+  function hhmmTW() {
+    return new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Taipei', hour: '2-digit', minute: '2-digit', hour12: false }).format(new Date());
+  }
+  function num(v, d) { var n = parseFloat(v); return isFinite(n) && n > 0 ? n : d; }
+  function setting(name, d) { return data && data.settings && data.settings[name] !== undefined && data.settings[name] !== '' ? data.settings[name] : d; }
+
+  /* ───────── 取得資料 ───────── */
+  function fetchData() {
+    if (DEMO) return Promise.resolve(demoData());
+    var url = API + (API.indexOf('?') < 0 ? '?' : '&') + 'action=data' +
+      '&store=' + encodeURIComponent(STORE) + '&ver=' + VER + (Q.get('app') ? '/app' + Q.get('app') : '') + '&dev=' + deviceId +
+      '&cur=' + encodeURIComponent(current ? current.item.name : '') + '&t=' + Date.now();
+    var ctrl = window.AbortController ? new AbortController() : null;
+    var to = setTimeout(function () { if (ctrl) ctrl.abort(); }, 25000);
+    return fetch(url, ctrl ? { signal: ctrl.signal } : {})
+      .then(function (r) { return r.json(); })
+      .then(function (j) {
+        clearTimeout(to);
+        if (!j.ok) throw new Error(j.error || '後台回傳錯誤');
+        store_set(CACHE_KEY, JSON.stringify(j));
+        return j;
+      }, function (e) { clearTimeout(to); throw e; });
+  }
+
+  function sync(first) {
+    return fetchData().then(function (j) {
+      lastSyncOk = new Date().toLocaleString('zh-TW', { hour12: false }); lastError = '';
+      if (reloadTokenAtStart === null) reloadTokenAtStart = j.reloadToken || '';
+      else if ((j.reloadToken || '') !== reloadTokenAtStart) { location.reload(); return; }
+      apply(j);
+    }).catch(function (e) {
+      lastError = String(e && e.message || e);
+      if (!data) {
+        var c = store_get(CACHE_KEY);
+        if (c) { try { apply(JSON.parse(c)); return; } catch (x) {} }
+        showMsg('正在連線中…', '網路恢復後會自動開始播放');
+      }
+    }).then(function () {
+      var mins = num(setting('資料更新間隔（分鐘）', 5), 5);
+      setTimeout(sync, Math.max(1, mins) * 60000);
+    });
+  }
+
+  function apply(j) {
+    data = j;
+    updateTicker();
+    try { if (window.TVApp && TVApp.onMode) TVApp.onMode((j.store && j.store.mode) || '播放'); } catch (e) {}
+    if (j.store && j.store.mode === '暫停') { stopPlayback(); showMsg('暫停播放', j.store.name || ''); return; }
+    playlist = buildPlaylist(j);
+    if (!playlist.length) { stopPlayback(); showMsg('目前沒有要播放的內容', '請在「廣告清單」加入海報'); return; }
+    hideMsg();
+    if (!current) next();
+  }
+
+  /* ───────── 播放清單 ───────── */
+  function buildPlaylist(j) {
+    var today = todayTW();
+    var ads = (j.items || []).filter(function (it) {
+      return (!it.start || it.start <= today) && (!it.end || it.end >= today);
+    });
+    var draws = (j.draws && j.draws.slides) || [];
+    var every = Math.round(num(setting('每幾則廣告插入一次開獎頁', 4), 4));
+    var list = [];
+    if (!draws.length) return ads.slice();
+    if (!ads.length) return draws.map(function (d) { return { kind: 'draw', draw: d, name: '開獎：' + d.game }; });
+    ads.forEach(function (a, i) {
+      list.push(a);
+      if ((i + 1) % every === 0 || i === ads.length - 1) {
+        var d = draws[drawCursor++ % draws.length];
+        list.push({ kind: 'draw', draw: d, name: '開獎：' + d.game });
+      }
+    });
+    return list;
+  }
+
+  function next() {
+    clearTimeout(advanceTimer);
+    if (!playlist.length) return;
+    if (failStreak >= playlist.length) {
+      failStreak = 0;
+      showMsg('內容暫時無法載入', '稍後會自動重試');
+      advanceTimer = setTimeout(function () { hideMsg(); next(); }, 30000);
+      return;
+    }
+    idx = (idx + 1) % playlist.length;
+    if (idx === 0) playlist = buildPlaylist(data); // 每播完一輪就重新檢查上下架日期
+    if (!playlist.length) { apply(data); return; }
+    lastAdvanceAt = Date.now();
+    show(playlist[idx % playlist.length]);
+  }
+
+  function stopPlayback() {
+    clearTimeout(advanceTimer);
+    stage.innerHTML = ''; current = null; idx = -1;
+  }
+
+  /* ───────── 顯示一張 ───────── */
+  function show(item) {
+    var el = document.createElement('div');
+    el.className = 'slide';
+    var token = {};
+    var entry = { item: item, el: el, token: token, cleanup: null };
+    var loadGuard = setTimeout(function () { fail(entry, '載入逾時'); }, 20000);
+
+    function ready(durationSec) {
+      if (entry.done) return;
+      clearTimeout(loadGuard);
+      reveal(entry);
+      if (durationSec) advanceTimer = setTimeout(function () { finish(entry); }, durationSec * 1000);
+    }
+    entry.ready = ready;
+
+    if (item.kind === 'image') {
+      var img = new Image();
+      img.onload = function () {
+        var bg = document.createElement('div'); bg.className = 'bg'; bg.style.backgroundImage = 'url("' + item.src + '")';
+        img.className = 'fg';
+        el.appendChild(bg); el.appendChild(img);
+        stage.appendChild(el);
+        ready(num(item.seconds, num(setting('圖片預設秒數', 10), 10)));
+      };
+      img.onerror = function () { fail(entry, '圖片載入失敗'); };
+      img.src = item.src;
+
+    } else if (item.kind === 'video') {
+      var v = document.createElement('video');
+      v.className = 'fg'; v.playsInline = true; v.preload = 'auto';
+      v.muted = setting('影片聲音', '關') !== '開';
+      v.src = item.src;
+      el.appendChild(v); stage.appendChild(el);
+      var started = false;
+      v.addEventListener('playing', function () {
+        if (started) return; started = true;
+        var cap = item.seconds ? item.seconds : (isFinite(v.duration) && v.duration > 0 ? v.duration + 3 : 600);
+        ready(cap);
+      });
+      v.addEventListener('ended', function () { finish(entry); });
+      v.addEventListener('error', function () { fail(entry, '影片載入失敗'); });
+      var p = v.play();
+      if (p && p.catch) p.catch(function () { v.muted = true; v.play().catch(function () { fail(entry, '影片無法自動播放'); }); });
+      entry.cleanup = function () { try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) {} };
+
+    } else if (item.kind === 'youtube') {
+      var holder = document.createElement('div'); holder.className = 'yt';
+      var inner = document.createElement('div'); holder.appendChild(inner);
+      el.appendChild(holder); stage.appendChild(el);
+      loadYT(function () {
+        var player = new YT.Player(inner, {
+          videoId: item.videoId,
+          playerVars: { autoplay: 1, mute: 1, controls: 0, rel: 0, modestbranding: 1, playsinline: 1, iv_load_policy: 3, disablekb: 1, fs: 0 },
+          events: {
+            onReady: function (e) {
+              if (setting('影片聲音', '關') === '開') e.target.unMute(); else e.target.mute();
+              e.target.playVideo();
+            },
+            onStateChange: function (e) {
+              if (e.data === 1) {
+                var d = player.getDuration ? player.getDuration() : 0;
+                ready(item.seconds ? item.seconds : (d > 0 ? d + 3 : 600));
+              } else if (e.data === 0) finish(entry);
+            },
+            onError: function () { fail(entry, 'YouTube 無法播放'); }
+          }
+        });
+        entry.cleanup = function () { try { player.destroy(); } catch (e) {} };
+      });
+
+    } else if (item.kind === 'draw') {
+      el.appendChild(renderDraw(item.draw));
+      stage.appendChild(el);
+      ready(num(setting('開獎頁秒數', 15), 15));
+
+    } else {
+      fail(entry, '不支援的類型');
+    }
+    entry.pending = true;
+    window.__pending = entry;
+  }
+
+  function reveal(entry) {
+    var prev = current;
+    current = entry; failStreak = 0;
+    requestAnimationFrame(function () { entry.el.classList.add('show'); });
+    if (prev && prev !== entry) {
+      setTimeout(function () { dispose(prev); }, 1000);
+    }
+  }
+
+  function finish(entry) {
+    if (entry.done) return;
+    entry.done = true;
+    clearTimeout(advanceTimer);
+    next(); // 下一張準備好才會淡入並移除這一張
+  }
+
+  function fail(entry, why) {
+    if (entry.done) return;
+    entry.done = true;
+    lastError = (entry.item.name || '') + '：' + why;
+    failStreak++;
+    if (entry !== current) dispose(entry);
+    advanceTimer = setTimeout(next, 500);
+  }
+
+  function dispose(entry) {
+    if (entry.cleanup) entry.cleanup();
+    if (entry.el && entry.el.parentNode) entry.el.parentNode.removeChild(entry.el);
+  }
+
+  var ytQueue = null;
+  function loadYT(cb) {
+    if (window.YT && window.YT.Player) return cb();
+    if (ytQueue) return ytQueue.push(cb);
+    ytQueue = [cb];
+    window.onYouTubeIframeAPIReady = function () { ytQueue.forEach(function (f) { f(); }); ytQueue = []; };
+    var s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api';
+    s.onerror = function () { var q = ytQueue; ytQueue = null; lastError = 'YouTube 無法連線'; };
+    document.head.appendChild(s);
+  }
+
+  /* ───────── 開獎頁 ───────── */
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function pad(n) { return /^\d$/.test(String(n)) ? '0' + n : String(n); }
+
+  function drawHead(d) {
+    return '<div class="head"><div class="game">' + (d.game === '3星4星' ? logo('3星彩', true) + ' ' + logo('4星彩', true) : logo(d.game, true)) + '</div><div class="period">第 ' + esc(d.period) + ' 期</div>' +
+      '<div class="date">' + esc(d.date) + '</div></div>' +
+      (d.bonus ? '<div class="bonus">🎉 ' + esc(d.bonus) + '</div>' : '');
+  }
+
+  function renderDigits(d) {
+    var w = document.createElement('div'); w.className = 'draw';
+    function boxes(s) { return String(s || '').split('').map(function (c) { return '<div class="dball">' + esc(c) + '</div>'; }).join(''); }
+    var rows = (d.recent || []).map(function (r, i) {
+      return '<div class="drow' + (i === 0 ? ' first' : '') + '"><div class="pd">' + esc(r.date) + '<small>第 ' + esc(r.period) + ' 期</small></div>' +
+        '<div class="dg">' + boxes(r.s3) + '</div><div class="dg">' + boxes(r.s4) + '</div></div>';
+    }).join('');
+    w.innerHTML = drawHead(d) +
+      '<div class="digits"><div class="dhead"><div>開獎日期</div><div>3星彩</div><div>4星彩</div></div>' + rows + '</div>';
+    return w;
+  }
+
+  /* 官方 logo（載入失敗時顯示文字） */
+  var LOGO = { '大樂透': 'lotto649', '威力彩': 'super_lotto638', '今彩539': 'daily_cash', '3星彩': '3_d', '4星彩': '4_d',
+    '49樂合': '49_m6', '39樂合': '39_m5', '刮刮樂': 'instant', '賓果賓果': 'bingo_bingo' };
+  function logo(name, pill) {
+    var k = LOGO[name];
+    if (!k) return esc(name);
+    var img = '<img class="lg" src="https://www.taiwanlottery.com/images/logo/' + k + '.svg" alt="' + esc(name) + '"' +
+      ' onerror="this.outerHTML=this.alt">';
+    return pill ? '<span class="lgp">' + img + '</span>' : img;
+  }
+
+  /* 一頁看全部彩種的最新號碼 */
+  function renderSummary(d) {
+    var w = document.createElement('div'); w.className = 'sum';
+    var rows = (d.games || []).map(function (g, i) {
+      var balls;
+      if (g.digits) {
+        balls = String(g.digits).split('').map(function (c) { return '<div class="sb dg">' + esc(c) + '</div>'; }).join('');
+      } else {
+        balls = (g.numbers || []).map(function (n) { return '<div class="sb">' + pad(n) + '</div>'; }).join('');
+        if (g.special != null && g.special !== '') balls += '<div class="plus">＋</div><div class="sb sp">' + pad(g.special) + '</div>' +
+          (g.specialLabel ? '<div class="sl">' + esc(g.specialLabel) + '</div>' : '');
+      }
+      return '<div class="srow c' + (i + 1) + '"><div class="g">' + logo(g.game) + '</div>' +
+        '<div class="pd"><b>' + esc(g.date) + '</b>第 ' + esc(g.period) + ' 期</div><div class="bs">' + balls + '</div></div>';
+    }).join('');
+    w.innerHTML = '<div class="top"><h2>最新開獎號碼</h2><span>' + esc(d.updated || '') + '</span></div><div class="rows">' + rows + '</div>' +
+      (d.note ? '<div class="note">' + esc(d.note) + '</div>' : '');
+    return w;
+  }
+
+  /* 金額：2000000 → 200萬、150000000 → 1.5億 */
+  function money(n) {
+    n = Number(n) || 0;
+    if (n >= 1e8) return (Math.round(n / 1e7) / 10) + '億';
+    if (n >= 1e4) { var w = Math.round(n / 1e3) / 10; return (w >= 1000 ? w.toLocaleString('en-US') : w) + '萬'; }
+    return n.toLocaleString('en-US') + '元';
+  }
+
+  /* 刮刮樂熱賣新品＋即將上市 */
+  /* 刮刮樂：官網宣傳大圖＋熱賣中＋即將上市（每張宣傳圖一頁） */
+  function renderScratchBanner(d) {
+    var w = document.createElement('div'); w.className = 'sc sb2';
+    function item(h, sub, cur) {
+      return '<div class="li' + (cur ? ' cur' : '') + '">' + (h.pic ? '<img src="' + esc(h.pic) + '" alt="">' : '') +
+        '<div class="tx"><b>' + esc(h.name) + (h.money ? '<i>$' + esc(h.money) + '</i>' : '') + '</b><span>' + esc(sub || '') + '</span></div></div>';
+    }
+    var hot = (d.hot || []).map(function (h) {
+      var cur = (d.title && d.title.indexOf(h.name) >= 0) || (d.names || []).indexOf(h.name) >= 0;
+      return item(h, h.memo, cur);
+    }).join('');
+    var soon = (d.soon || []).slice(0, 3).map(function (f) { return item(f, f.listing ? f.listing + ' 上市' : f.memo); }).join('');
+    w.innerHTML = '<div class="top">' + logo('刮刮樂') + '<h2>' + esc(d.title || '刮刮樂') + '</h2><span class="src">資料來源：台灣彩券官網</span></div>' +
+      '<div class="main"><div class="left"><div class="ban"><img src="' + esc(d.banner) + '" alt=""></div>' +
+      (soon ? '<div class="sn"><h3>即將上市</h3><div class="list">' + soon + '</div></div>' : '') + '</div>' +
+      (hot ? '<div class="side"><h3>熱賣中</h3><div class="list">' + hot + '</div></div>' : '') +
+      '</div><div class="note">投注不過度　助人又樂己　未滿18歲不得購買或兌領彩券</div>';
+    return w;
+  }
+
+  /* 刮刮樂即將上市專頁：款式多（例如過年）時由後台拆成多頁，每頁最多 4 款 */
+  function renderScratchSoon(d) {
+    var w = document.createElement('div'); w.className = 'sc ss';
+    var cards = (d.items || []).slice(0, 4).map(function (f) {
+      return '<div class="card"><div class="im"><img src="' + esc(f.pic) + '" alt=""></div><div class="nm">' + esc(f.name) + '</div>' +
+        '<div class="r"><i>$' + esc(f.money) + '</i>' + (f.first ? '頭獎 ' + esc(money(f.first)) : '') + '</div>' +
+        (f.listing ? '<div class="dt">' + esc(f.listing) + ' 上市</div>' : '') + '</div>';
+    }).join('');
+    w.innerHTML = '<div class="top">' + logo('刮刮樂') + '<h2>即將上市</h2>' + (d.page ? '<span class="tag blue">' + esc(d.page) + '</span>' : '') +
+      '<span class="src">資料來源：台灣彩券官網</span></div><div class="grid">' + cards + '</div>' +
+      '<div class="note" style="text-align:center;font-size:2.1vh;color:#7a2a00;margin-top:1.2vh">投注不過度　助人又樂己　未滿18歲不得購買或兌領彩券</div>';
+    return w;
+  }
+
+  /* 高額刮刮樂主力頁（$1000／$2000）：一頁 1～2 款 */
+  function renderScratchPremium(d) {
+    var items = (d.items || []).slice(0, 2);
+    var w = document.createElement('div'); w.className = 'pm' + (items.length === 1 ? ' one' : '');
+    var cards = items.map(function (f) {
+      var m = money(f.first), unit = m.replace(/[\d.,]/g, ''), amt = m.replace(/[^\d.,]/g, '');
+      return '<div class="it"><div class="im"><img src="' + esc(f.pic) + '" alt=""></div><div class="inf">' +
+        '<div class="hd"><div class="nm">' + esc(f.name) + '</div><div class="pr">$' + esc(Number(f.money).toLocaleString('en-US')) + '</div></div>' +
+        '<div class="amt"><span class="lb">頭獎　</span><b>' + esc(amt) + '</b><i>' + esc(unit) + '</i></div>' +
+        '<div class="ft">' + (f.odds ? '<div class="od">總中獎率 ' + esc(Number(f.odds).toFixed(0)) + '%</div>' : '') +
+        (f.listing ? '<div class="dt">' + esc(f.listing) + ' 上市</div>' : '') + '</div></div></div>';
+    }).join('');
+    w.innerHTML = '<div class="top">' + logo('刮刮樂') + '<h2>' + esc(d.title || '新春高額刮刮樂') + '</h2><span class="src">資料來源：台灣彩券官網</span></div>' +
+      '<div class="row">' + cards + '</div><div class="note">投注不過度　助人又樂己　未滿18歲不得購買或兌領彩券</div>';
+    return w;
+  }
+
+  function renderScratchNew(d) {
+    var w = document.createElement('div'); w.className = 'sc';
+    var hot = (d.hot || []).slice(0, 3).map(function (h) {
+      return '<div class="hc"><div class="pic"><img src="' + esc(h.pic) + '" alt=""></div><div class="info">' +
+        '<div class="r1"><div class="nm">' + esc(h.name) + '</div><div class="pr">$' + esc(h.money) + '</div></div>' +
+        '<div class="r2"><span>頭獎<b>' + esc(money(h.first)) + '</b></span><span>中獎率 ' + esc(Number(h.odds).toFixed(0)) + '%</span></div></div></div>';
+    }).join('');
+    var soon = (d.soon || []).map(function (f) {
+      return '<div class="it"><img src="' + esc(f.pic) + '" alt=""><div>' + esc(f.name) + '　$' + esc(f.money) +
+        '<small>' + esc(f.listing) + ' 上市</small></div></div>';
+    }).join('');
+    w.innerHTML = '<div class="top">' + logo('刮刮樂', true) + '<span class="tag">熱賣新品</span><span class="src">資料來源：台灣彩券官網</span></div>' +
+      '<div class="hot">' + hot + '</div>' + (soon ? '<div class="soon"><span class="lb">即將上市</span>' + soon + '</div>' : '');
+    return w;
+  }
+
+  /* 熱賣中刮刮樂一覽（一頁 12 款） */
+  function renderScratchAll(d) {
+    var w = document.createElement('div'); w.className = 'sc sa';
+    var cells = (d.items || []).map(function (h) {
+      return '<div class="cell"><div class="im"><img src="' + esc(h.pic) + '" alt=""><span class="pp m' + esc(h.money) + '">$' + esc(h.money) + '</span></div>' +
+        '<div class="cn">' + esc(h.name) + '</div><div class="cf">頭獎 ' + esc(money(h.first)) + '</div></div>';
+    }).join('');
+    w.innerHTML = '<div class="top">' + logo('刮刮樂', true) + '<h2>熱賣中</h2>' + (d.page ? '<span class="tag">' + esc(d.page) + '</span>' : '') +
+      '<span class="src">本店販售款式依現場為準</span></div><div class="grid">' + cells + '</div>';
+    return w;
+  }
+
+  /* 頭獎累積：大樂透、威力彩上看幾億；今彩539 有加碼才顯示 */
+  function renderJackpot(d) {
+    var w = document.createElement('div'); w.className = 'jp';
+    var cards = (d.cards || []).map(function (c) {
+      return '<div class="jc' + (c.bonus ? ' hot' : '') + '">' + (c.bonus ? '<div class="bonus">🎉 ' + esc(c.bonus) + '</div>' : '') +
+        '<div class="g">' + logo(c.game) + '</div><div class="lbl">' + esc(c.label || '頭獎上看') + '</div>' +
+        '<div class="amt' + (String(c.amount).length > 3 ? ' small' : '') + '"><b>' + esc(c.amount) + '</b><i>' + esc(c.unit || '億') + '</i></div>' +
+        (c.next ? '<div class="next">下期開獎 ' + esc(c.next) + '</div>' : '') + '</div>';
+    }).join('');
+    w.innerHTML = '<h2>' + esc(d.title || '頭獎累積獎金') + '</h2><div class="cards">' + cards + '</div>' +
+      (d.note ? '<div class="note">' + esc(d.note) + '</div>' : '');
+    return w;
+  }
+
+  /* 加碼活動介紹：官網新聞稿海報＋各彩種加碼重點 */
+  function renderPromo(d) {
+    var w = document.createElement('div'); w.className = 'pr2' + (d.poster ? '' : ' nopic');
+    var lines = (d.lines || []).slice(0, 4).map(function (l) {
+      return '<div class="ln"><b>' + esc(l.head) + '</b>' + (l.span ? '<span>' + esc(l.span) + '</span>' : '') + '</div>';
+    }).join('');
+    w.innerHTML = '<div class="top"><span class="tag">🎉 加碼活動</span><h2>' + esc(d.title) + '</h2></div>' +
+      '<div class="main">' + (d.poster ? '<div class="pic"><img src="' + esc(d.poster) + '" alt=""></div>' : '') +
+      '<div class="side">' + (d.period ? '<div class="per">活動期間 ' + esc(d.period) + '</div>' : '') + lines + '</div></div>' +
+      '<div class="note">詳細辦法以台灣彩券公告為準　' + SAFE + '</div>';
+    return w;
+  }
+
+  /* 台灣彩券新聞稿海報 */
+  function renderNewsPoster(d) {
+    var w = document.createElement('div'); w.className = 'pr2 np';
+    w.innerHTML = '<div class="top"><span class="tag">最新消息</span><h2>' + esc(d.title) + '</h2>' +
+      (d.date ? '<span class="dt">' + esc(String(d.date).slice(5).replace('-', '/')) + '</span>' : '') + '</div>' +
+      '<div class="main"><div class="pic"><img src="' + esc(d.img) + '" alt=""></div></div>' +
+      '<div class="note">資料來源：台灣彩券官網　' + SAFE + '</div>';
+    return w;
+  }
+  var SAFE = '投注不過度　助人又樂己　未滿18歲不得購買或兌領彩券';
+
+  function renderDraw(d) {
+    if (d.type === 'promo') return renderPromo(d);
+    if (d.type === 'newsPoster') return renderNewsPoster(d);
+    if (d.type === 'digits') return renderDigits(d);
+    if (d.type === 'summary') return renderSummary(d);
+    if (d.type === 'jackpot') return renderJackpot(d);
+    if (d.type === 'scratchPremium') return renderScratchPremium(d);
+    if (d.type === 'scratchSoon') return renderScratchSoon(d);
+    if (d.type === 'scratchBanner') return renderScratchBanner(d);
+    if (d.type === 'scratchNew') return renderScratchNew(d);
+    if (d.type === 'scratchAll') return renderScratchAll(d);
+    var w = document.createElement('div'); w.className = 'draw' + (d.bonus ? ' has-bonus' : '');
+    var balls = (d.numbers || []).map(function (n) { return '<div class="ball">' + pad(n) + '</div>'; }).join('');
+    if (d.special != null && d.special !== '') balls += '<div class="plus">＋</div><div class="sp-wrap"><div class="ball sp">' + pad(d.special) + '</div>' +
+      (d.specialLabel ? '<div class="sl">' + esc(d.specialLabel) + '</div>' : '') + '</div>';
+    var hot = (d.hot || []).map(function (h) { return '<div class="cell"><div class="n">' + pad(h.n) + '</div><div class="c">' + esc(h.count) + ' 次</div></div>'; }).join('');
+    var cold = (d.cold || []).map(function (h) { return '<div class="cell"><div class="n">' + pad(h.n) + '</div><div class="c">' + esc(h.gap) + ' 期</div></div>'; }).join('');
+    w.innerHTML =
+      drawHead(d) +
+      '<div class="latest"><div class="lbl">最新開獎</div>' + balls + '</div>' +
+      '<div class="stats">' +
+        '<div class="box hot"><h3>🔥 最常開出<small>近 ' + esc(d.window) + ' 期</small></h3><div class="grid">' + hot + '</div></div>' +
+        '<div class="box cold"><h3>❄️ 最久未出<small>未開出期數</small></h3><div class="grid">' + cold + '</div></div>' +
+      '</div>' + (d.note ? '<div class="note">' + esc(d.note) + '</div>' : '');
+    return w;
+  }
+
+  /* ───────── 跑馬燈 / 訊息 ───────── */
+  function updateTicker() {
+    var txt = (data && data.store && data.store.ticker) || setting('跑馬燈文字', '');
+    var run = document.getElementById('tickerRun');
+    if (!txt) { document.body.classList.remove('has-ticker'); run.textContent = ''; return; }
+    if (run.textContent !== txt) {
+      run.textContent = txt;
+      run.style.animationDuration = Math.max(12, txt.length * 0.45 + 10) + 's';
+    }
+    document.body.classList.add('has-ticker');
+  }
+  function showMsg(t, s) { document.getElementById('msgT').textContent = t; document.getElementById('msgS').textContent = s || ''; document.getElementById('msg').classList.add('on'); }
+  function hideMsg() { document.getElementById('msg').classList.remove('on'); }
+
+  /* ───────── 每日重新整理 / 卡住自救 ───────── */
+  setInterval(function () {
+    // 試算表可能把 05:00 顯示成 5:00，統一補成兩位數
+    var at = String(setting('每日自動重新整理時間', '05:00')).trim().replace(/^(\d):/, '0$1:').slice(0, 5);
+    var key = todayTW() + ' ' + at;
+    if (hhmmTW() === at && store_get(RELOAD_KEY) !== key) { store_set(RELOAD_KEY, key); location.reload(); }
+    // 超過 15 分鐘沒換下一張（且不是長影片），視為卡住，重新載入
+    if (playlist.length && Date.now() - lastAdvanceAt > 15 * 60000) location.reload();
+  }, 30000);
+
+  /* ───────── 隱藏資訊面板：OK/Enter 連按 5 下 ───────── */
+  var presses = [];
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' || e.keyCode === 23 || e.key === 'i') {
+      var now = Date.now();
+      presses = presses.filter(function (t) { return now - t < 3000; }); presses.push(now);
+      if (presses.length >= 5 || e.key === 'i') { presses = []; toggleInfo(); }
+    }
+  });
+  window.__toggleInfo = function () { toggleInfo(); };
+  function toggleInfo() {
+    var box = document.getElementById('info');
+    if (box.classList.contains('on')) { box.classList.remove('on'); return; }
+    box.textContent =
+      '店家：' + (data && data.store ? (data.store.code + '　' + data.store.name) : STORE || '（未設定）') +
+      '\n裝置編號：' + deviceId + '\n播放器版本：' + VER + (Q.get('app') ? '　App ' + Q.get('app') : '') + (DEMO ? '（示範模式）' : '') +
+      '\n上次成功更新：' + (lastSyncOk || '尚未成功') +
+      '\n播放清單：' + playlist.length + ' 則　目前：' + (current ? current.item.name : '—') +
+      (lastError ? '\n最近錯誤：' + lastError : '');
+    box.classList.add('on');
+    setTimeout(function () { box.classList.remove('on'); }, 20000);
+  }
+
+  /* ───────── 示範資料（沒有填 api 參數時使用） ───────── */
+  function svgPoster(w, h, bg1, bg2, title, sub, note) {
+    var s = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '">' +
+      '<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + bg1 + '"/><stop offset="1" stop-color="' + bg2 + '"/></linearGradient></defs>' +
+      '<rect width="100%" height="100%" fill="url(#g)"/>' +
+      '<rect x="' + w * 0.05 + '" y="' + h * 0.05 + '" width="' + w * 0.9 + '" height="' + h * 0.9 + '" fill="none" stroke="#ffd34d" stroke-width="' + w * 0.012 + '" rx="' + w * 0.03 + '"/>' +
+      '<text x="50%" y="40%" text-anchor="middle" font-family="sans-serif" font-weight="900" font-size="' + w * 0.11 + '" fill="#fff">' + title + '</text>' +
+      '<text x="50%" y="55%" text-anchor="middle" font-family="sans-serif" font-weight="700" font-size="' + w * 0.055 + '" fill="#ffd34d">' + sub + '</text>' +
+      '<text x="50%" y="88%" text-anchor="middle" font-family="sans-serif" font-size="' + w * 0.035 + '" fill="#ffffffaa">' + note + '</text></svg>';
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(s);
+  }
+  function demoData() {
+    return {
+      ok: true, reloadToken: 'demo',
+      settings: { '圖片預設秒數': '6', '每幾則廣告插入一次開獎頁': '2', '開獎頁秒數': '10', '資料更新間隔（分鐘）': '60',
+        '跑馬燈文字': '★ 示範畫面 ★　本店開出多次大獎，歡迎蒞臨選購　★　運彩、台彩、刮刮樂一次購足　★' },
+      store: { code: STORE || '示範', name: '示範店', mode: '播放', ticker: '' },
+      items: [
+        { name: '示意海報（直式 A4）', kind: 'image', seconds: 0, src: svgPoster(1240, 1754, '#7a0010', '#2a0006', '春節加碼', '大樂透 加碼開獎', '直式海報示意：兩側會自動補上模糊背景') },
+        { name: '示意海報（橫式 16:9）', kind: 'image', seconds: 0, src: svgPoster(1920, 1080, '#003a8c', '#001233', '運彩 世界盃', '過關投注 熱烈開賣', '橫式海報示意：16:9 會剛好滿版') },
+        { name: '示意海報（正方形）', kind: 'image', seconds: 0, src: svgPoster(1080, 1080, '#0b6b3a', '#032414', '刮刮樂新品', '200 元 好運連連', '正方形示意（例如 IG 貼文圖）') }
+      ],
+      draws: { slides: [
+        { game: '大樂透', period: '000000', date: '示意資料', numbers: [3, 11, 18, 27, 35, 44], special: 9, specialLabel: '特別號', window: 100,
+          hot: [{n:7,count:21},{n:18,count:20},{n:25,count:19},{n:3,count:19},{n:41,count:18},{n:12,count:18},{n:33,count:17},{n:9,count:17},{n:44,count:16},{n:29,count:16}],
+          cold: [{n:15,gap:38},{n:2,gap:31},{n:47,gap:29},{n:36,gap:26},{n:21,gap:24},{n:6,gap:22},{n:40,gap:19},{n:13,gap:18},{n:30,gap:17},{n:23,gap:15}],
+          note: '※ 版面示意，號碼非真實開獎結果' }
+      ] }
+    };
+  }
+
+  sync(true);
+})();
+</script>
+</body>
+</html>

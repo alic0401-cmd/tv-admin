@@ -83,6 +83,17 @@
   .off-st div span{flex:1;color:var(--mute)}
   .panel .acts{display:flex;gap:10px;padding:14px 18px 18px;flex-wrap:wrap}
   .panel .acts .btn{background:var(--brand);color:#fff}
+  /* 電視 */
+  .dv{padding:12px 18px;border-top:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+  .dv .hd{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .dv .dot{width:10px;height:10px;border-radius:50%;background:#c5cad3;flex:none}
+  .dv .dot.on{background:var(--ok)}
+  .dv .nm{flex:1;min-width:140px;border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:16px}
+  .dv .id{font-size:12px;color:var(--mute)}
+  .dv .srcs{display:flex;flex-wrap:wrap;gap:6px}
+  .dv .meta{font-size:13px;color:var(--mute);line-height:1.5}
+  .dv textarea{width:100%;border:1px solid var(--line);border-radius:8px;padding:7px 9px;font:inherit;font-size:14px;min-height:38px;resize:vertical}
+  .grp{padding:10px 18px 2px;font-weight:900;color:var(--brand);background:#f7f8fb;border-top:1px solid var(--line)}
   @media (max-width:600px){h1{font-size:18px}.btn{padding:10px 12px}.status{min-width:0;width:100%;text-align:left}}
 </style>
 </head>
@@ -105,6 +116,7 @@
       <input id="file" type="file" accept="image/*,video/mp4" multiple hidden>
       <button class="btn ghost" id="reloadTv" title="讓各店電視馬上套用">📺 立即更新電視</button>
       <button class="btn ghost" id="openSet" title="開關各種資訊畫面">⚙ 輪播設定</button>
+      <button class="btn ghost" id="openDev" title="每台電視要播什麼">📺 電視</button>
       <span class="status" id="status"></span>
     </div>
   </header>
@@ -120,6 +132,15 @@
     <h3>台灣彩券官網資料</h3>
     <div class="off-st" id="offSt"></div>
     <div class="acts"><button class="btn" id="refreshOff">🔄 立即從官網更新</button><span class="status" id="setStatus" style="color:var(--mute)"></span></div>
+  </div>
+</div>
+
+<div class="sheet" id="devSheet" hidden>
+  <div class="panel">
+    <h2>各店電視<button id="closeDev" aria-label="關閉">×</button></h2>
+    <h3>點選要播的來源，2 分鐘內生效。排程每行一段，例如「18:00-23:59 HDMI 1」，時段內照排程播。</h3>
+    <div id="devList"></div>
+    <div class="acts"><button class="btn" id="devUpd">⬇ 通知全部電視檢查更新</button><button class="btn" id="devRefresh" style="background:#6b7380">↻ 重新整理</button><span class="status" id="devStatus" style="color:var(--mute)"></span></div>
   </div>
 </div>
 
@@ -376,6 +397,49 @@
     try { renderSettings(await call('refreshOfficial')); $('setStatus').textContent = '✓ 更新完成'; }
     catch (err) { if (err.message !== 'auth') $('setStatus').textContent = '⚠ ' + err.message; }
     finally { $('refreshOff').disabled = false; }
+  });
+
+  /* ───── 各店電視 ───── */
+  let devices = [];
+  function renderDevices(j) {
+    devices = j.devices || [];
+    const nameOf = code => (stores.find(s => s.code === code) || {}).name || code || '（未設定店家）';
+    let last = null, html = '';
+    devices.forEach((d, i) => {
+      if (d.store !== last) { html += '<div class="grp">' + esc(nameOf(d.store)) + '</div>'; last = d.store; }
+      const opts = ['輪播', '運彩廣告'].concat(d.hdmi.length ? d.hdmi.map(h => h.n) : ['HDMI 1', 'HDMI 2']);
+      const chips = opts.map(o => '<button class="chip' + (d.source === o ? ' on' : '') + '" data-i="' + i + '" data-src="' + esc(o) + '">' + esc(o) +
+        (o === '運彩廣告' && d.native && !d.hasSports ? '？' : '') + '</button>').join('');
+      html += '<div class="dv"><div class="hd"><span class="dot' + (d.online ? ' on' : '') + '"></span>' +
+        '<input class="nm" data-i="' + i + '" data-f="name" value="' + esc(d.name) + '" placeholder="幫這台取名字，例如：櫃台上方">' +
+        '<span class="id">' + esc(d.dev) + '</span></div>' +
+        '<div class="srcs">' + chips + '</div>' +
+        '<textarea data-i="' + i + '" data-f="schedule" placeholder="排程（可空白）例：18:00-23:59 HDMI 1">' + esc(d.schedule) + '</textarea>' +
+        '<div class="meta">現在應該播：' + esc(d.effective) + (d.current ? '　電視回報：' + esc(d.current) : '') +
+        '<br>最後連線 ' + esc(d.seen || '—') + '　App ' + esc(d.app || '—') + (d.player ? '　畫面 ' + esc(d.player) : '') +
+        (d.native ? '' : '　（舊版 App，裝新版後才能切換來源）') + (d.upd ? '<br>' + esc(d.upd) : '') + '</div></div>';
+    });
+    $('devList').innerHTML = html || '<div class="dv"><span class="meta">還沒有電視連線。</span></div>';
+  }
+  async function devCall(action, extra, msg) {
+    $('devStatus').textContent = msg || '載入中…';
+    try { renderDevices(await call(action, extra)); $('devStatus').textContent = action === 'devices' ? '' : '✓ 已儲存，2 分鐘內生效'; }
+    catch (e) { if (e.message !== 'auth') $('devStatus').textContent = '⚠ ' + e.message; }
+  }
+  $('openDev').addEventListener('click', async () => { await flush(); $('devSheet').hidden = false; devCall('devices'); });
+  $('closeDev').addEventListener('click', () => { $('devSheet').hidden = true; });
+  $('devSheet').addEventListener('click', e => { if (e.target === $('devSheet')) $('devSheet').hidden = true; });
+  $('devRefresh').addEventListener('click', () => devCall('devices'));
+  $('devUpd').addEventListener('click', () => devCall('checkUpdate', {}, '通知中…').then(() => { $('devStatus').textContent = '✓ 已通知，電視 2 分鐘內開始檢查更新'; }));
+  $('devList').addEventListener('click', e => {
+    const b = e.target.closest('button[data-src]'); if (!b) return;
+    const d = devices[b.dataset.i];
+    devCall('setDevice', { dev: d.dev, source: b.dataset.src }, '儲存中…');
+  });
+  $('devList').addEventListener('change', e => {
+    const f = e.target.dataset.f; if (!f) return;
+    const d = devices[e.target.dataset.i];
+    devCall('setDevice', { dev: d.dev, [f]: e.target.value }, '儲存中…');
   });
 
   if (pin) { status('載入中…'); call('list').then(start).catch(e => { if (e.message !== 'auth') logout('連線失敗：' + e.message); }); }
