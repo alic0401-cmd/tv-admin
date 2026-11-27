@@ -117,6 +117,7 @@
       <button class="btn ghost" id="reloadTv" title="讓各店電視馬上套用">📺 立即更新電視</button>
       <button class="btn ghost" id="openSet" title="開關各種資訊畫面">⚙ 輪播設定</button>
       <button class="btn ghost" id="openDev" title="每台電視要播什麼">📺 電視</button>
+      <button class="btn ghost" id="openPreview" title="用真實資料預覽電視畫面">👁 預覽</button>
       <span class="status" id="status"></span>
     </div>
   </header>
@@ -397,6 +398,12 @@
     try { renderSettings(await call('refreshOfficial')); $('setStatus').textContent = '✓ 更新完成'; }
     catch (err) { if (err.message !== 'auth') $('setStatus').textContent = '⚠ ' + err.message; }
     finally { $('refreshOff').disabled = false; }
+  });
+
+  /* ───── 預覽：用真實資料播一次，不算一台電視 ───── */
+  $('openPreview').addEventListener('click', () => {
+    const st = filter || (stores[0] && stores[0].code) || '滿旺';
+    window.open('player/?preview=1&store=' + encodeURIComponent(st) + '&api=' + encodeURIComponent(API), '_blank');
   });
 
   /* ───── 各店電視 ───── */

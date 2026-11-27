@@ -305,7 +305,7 @@
   'use strict';
 
   /* ───────── 參數 ───────── */
-  var VER = '1.2.0';
+  var VER = '1.2.1';
   var Q = new URLSearchParams(location.search);
   var API = Q.get('api') || '';
   var STORE = Q.get('store') || '';
@@ -337,7 +337,7 @@
   function fetchData() {
     if (DEMO) return Promise.resolve(demoData());
     var url = API + (API.indexOf('?') < 0 ? '?' : '&') + 'action=data' +
-      '&store=' + encodeURIComponent(STORE) + '&ver=' + VER + (Q.get('app') ? '/app' + Q.get('app') : '') + '&dev=' + deviceId +
+      '&store=' + encodeURIComponent(STORE) + '&ver=' + VER + (Q.get('app') ? '/app' + Q.get('app') : '') + (Q.get('preview') ? '' : '&dev=' + deviceId) +
       '&cur=' + encodeURIComponent(current ? current.item.name : '') + '&t=' + Date.now();
     var ctrl = window.AbortController ? new AbortController() : null;
     var to = setTimeout(function () { if (ctrl) ctrl.abort(); }, 25000);
