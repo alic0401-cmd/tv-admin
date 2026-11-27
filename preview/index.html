@@ -184,8 +184,9 @@
   .sb2 .li b{display:flex;justify-content:space-between;align-items:center;font-size:4vh;font-weight:900;color:#c8001a}
   .sb2 .li b i{font-style:normal;font-size:3vh;color:#fff;background:#c8001a;border-radius:1vh;padding:0 .7vw}
   .sb2 .li span{display:block;font-size:2.6vh;font-weight:700;color:#5a2a00;line-height:1.35;margin-top:.3vh}
-  .sb2 .li.cur{background:#fff2b3}
-  .sb2 .soon .li b i{background:#1b5fd6}
+  .sb2 .li.cur{background:#ffe066;box-shadow:inset .8vw 0 0 #c8001a}
+  .sb2 .li.cur b::after{content:'';}
+  .sb2 .sn .li b i{background:#1b5fd6}
   .sb2 .note{text-align:center;font-size:2.1vh;color:#7a2a00;margin-top:1.2vh}
 
   /* 刮刮樂 — 熱賣一覽 */
@@ -533,7 +534,7 @@
     w.innerHTML = '<div class="top">' + logo('刮刮樂', true) + '<h2>' + esc(d.title || '刮刮樂') + '</h2><span class="src">資料來源：台灣彩券官網</span></div>' +
       '<div class="main"><div class="ban"><img src="' + esc(d.banner) + '" alt=""></div><div class="side">' +
       (hot ? '<div><h3>熱賣中</h3><div class="list">' + hot + '</div></div>' : '') +
-      (soon ? '<div class="soon"><h3 style="background:#1b5fd6">即將上市</h3><div class="list">' + soon + '</div></div>' : '') +
+      (soon ? '<div class="sn"><h3 style="background:#1b5fd6">即將上市</h3><div class="list">' + soon + '</div></div>' : '') +
       '</div></div><div class="note">投注不過度　助人又樂己　未滿18歲不得購買或兌領彩券</div>';
     return w;
   }
