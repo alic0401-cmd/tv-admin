@@ -154,15 +154,16 @@
   .sc .top .tag{background:#c8001a;color:#ffe066;font-size:3.2vh;font-weight:900;padding:.6vh 1.4vw;border-radius:1.2vh}
   .sc .top .src{margin-left:auto;font-size:2.4vh;font-weight:700;color:#7a2a00}
   .sc .hot{flex:1;display:flex;gap:2vw;min-height:0}
-  .hc{flex:1;display:flex;gap:1.4vw;align-items:center;background:linear-gradient(180deg,#fffdf2,#fff1c2);border-radius:2.2vh;
+  .hc{flex:1;display:flex;flex-direction:column;gap:1.4vh;background:linear-gradient(180deg,#fffdf2,#fff1c2);border-radius:2.2vh;
     padding:1.8vh 1.4vw;border:.4vh solid rgba(200,0,26,.4);box-shadow:0 .8vh 1.8vh rgba(150,60,0,.28);min-width:0}
-  .hc img{height:100%;max-height:58vh;aspect-ratio:2/3;object-fit:contain;border-radius:1.2vh;box-shadow:0 .8vh 1.6vh rgba(0,0,0,.35);flex:none;background:#fff}
-  .hc .info{display:flex;flex-direction:column;gap:1.4vh;min-width:0}
-  .hc .nm{font-size:5.4vh;font-weight:900;color:#c8001a;line-height:1.15}
-  .hc .pr{align-self:flex-start;font-size:4.2vh;font-weight:900;color:#fff;background:#c8001a;border-radius:1.2vh;padding:.4vh 1.2vw}
-  .hc .kv{font-size:3vh;font-weight:700;color:#5a2a00;line-height:1.3}
-  .hc .kv b{display:block;font-size:5.2vh;font-weight:900;color:#c8001a}
-  .hc .memo{font-size:2.5vh;color:#6b3b00;line-height:1.35}
+  .hc .pic{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+  .hc .pic img{max-width:100%;max-height:100%;object-fit:contain;border-radius:1.2vh;box-shadow:0 .8vh 1.6vh rgba(0,0,0,.35);background:#fff}
+  .hc .info{flex:none;display:flex;flex-direction:column;gap:.8vh}
+  .hc .r1{display:flex;align-items:center;justify-content:space-between;gap:1vw}
+  .hc .nm{font-size:5vh;font-weight:900;color:#c8001a;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .hc .pr{flex:none;font-size:4vh;font-weight:900;color:#fff;background:#c8001a;border-radius:1.2vh;padding:.3vh 1vw}
+  .hc .r2{display:flex;align-items:baseline;justify-content:space-between;font-size:3vh;font-weight:800;color:#5a2a00;white-space:nowrap}
+  .hc .r2 b{font-size:4.6vh;font-weight:900;color:#c8001a;margin-left:.4vw}
   .sc .soon{margin-top:1.8vh;display:flex;align-items:center;gap:1.6vw;background:#c8001a;color:#fff;border-radius:1.8vh;padding:1.2vh 1.6vw}
   .sc .soon .lb{font-size:3.6vh;font-weight:900;color:#ffe066;white-space:nowrap}
   .sc .soon .it{display:flex;align-items:center;gap:.8vw;font-size:3.2vh;font-weight:800;white-space:nowrap}
@@ -210,7 +211,7 @@
   var data = null, playlist = [], idx = -1, current = null, advanceTimer = null;
   var failStreak = 0, lastAdvanceAt = Date.now(), lastSyncOk = '', lastError = '';
   var reloadTokenAtStart = null;
-  var drawCursor = 0;
+  var drawCursor = 0; var __q=new URLSearchParams(location.search).get('start');
 
   function store_get(k) { try { return localStorage.getItem(k); } catch (e) { return null; } }
   function store_set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }
@@ -303,7 +304,7 @@
       advanceTimer = setTimeout(function () { hideMsg(); next(); }, 30000);
       return;
     }
-    idx = (idx + 1) % playlist.length;
+    idx = (idx + 1) % playlist.length; if(__q&&idx===0&&!window.__s){window.__s=1;idx=+__q;}
     if (idx === 0) playlist = buildPlaylist(data); // 每播完一輪就重新檢查上下架日期
     if (!playlist.length) { apply(data); return; }
     lastAdvanceAt = Date.now();
@@ -504,11 +505,9 @@
   function renderScratchNew(d) {
     var w = document.createElement('div'); w.className = 'sc';
     var hot = (d.hot || []).slice(0, 3).map(function (h) {
-      return '<div class="hc"><img src="' + esc(h.pic) + '" alt=""><div class="info">' +
-        '<div class="nm">' + esc(h.name) + '</div><div class="pr">$' + esc(h.money) + '</div>' +
-        '<div class="kv">頭獎<b>' + esc(money(h.first)) + '</b></div>' +
-        '<div class="kv">總中獎率 ' + esc(Number(h.odds).toFixed(0)) + '%</div>' +
-        (h.memo ? '<div class="memo">' + esc(h.memo.replace(/^全新主題，?/, '')) + '</div>' : '') + '</div></div>';
+      return '<div class="hc"><div class="pic"><img src="' + esc(h.pic) + '" alt=""></div><div class="info">' +
+        '<div class="r1"><div class="nm">' + esc(h.name) + '</div><div class="pr">$' + esc(h.money) + '</div></div>' +
+        '<div class="r2"><span>頭獎<b>' + esc(money(h.first)) + '</b></span><span>中獎率 ' + esc(Number(h.odds).toFixed(0)) + '%</span></div></div></div>';
     }).join('');
     var soon = (d.soon || []).map(function (f) {
       return '<div class="it"><img src="' + esc(f.pic) + '" alt=""><div>' + esc(f.name) + '　$' + esc(f.money) +
