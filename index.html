@@ -65,6 +65,24 @@
   .err{color:var(--accent);font-size:14px;min-height:20px;margin-top:8px}
   .toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:#1b2330;color:#fff;padding:12px 18px;border-radius:12px;z-index:50;display:none;max-width:90vw}
   .toast.on{display:block}
+  /* 輪播設定 */
+  .sheet{position:fixed;inset:0;z-index:40;background:rgba(10,15,30,.5);display:flex;justify-content:center;align-items:flex-start;overflow:auto;padding:16px}
+  .sheet[hidden]{display:none}
+  .panel{background:#fff;border-radius:16px;max-width:640px;width:100%;margin:4vh 0;box-shadow:0 10px 40px rgba(0,0,0,.25)}
+  .panel h2{margin:0;padding:16px 18px;font-size:19px;border-bottom:1px solid var(--line);display:flex;align-items:center}
+  .panel h2 button{margin-left:auto;border:0;background:none;font-size:26px;line-height:1;cursor:pointer;color:var(--mute);min-width:44px;min-height:44px}
+  .panel h3{margin:0;padding:14px 18px 6px;font-size:15px;color:var(--mute)}
+  .opt{display:flex;align-items:center;gap:12px;padding:10px 18px;border-top:1px solid var(--line)}
+  .opt .t{flex:1}
+  .opt .t b{display:block;font-size:16px}
+  .opt .t span{font-size:13px;color:var(--mute)}
+  .opt input[type=number]{width:80px;border:1px solid var(--line);border-radius:8px;padding:8px;font-size:16px;text-align:center}
+  .off-st{padding:4px 18px 8px;font-size:14px}
+  .off-st div{display:flex;gap:8px;padding:6px 0;border-top:1px dashed var(--line)}
+  .off-st div b{width:120px;flex:none}
+  .off-st div span{flex:1;color:var(--mute)}
+  .panel .acts{display:flex;gap:10px;padding:14px 18px 18px;flex-wrap:wrap}
+  .panel .acts .btn{background:var(--brand);color:#fff}
   @media (max-width:600px){h1{font-size:18px}.btn{padding:10px 12px}.status{min-width:0;width:100%;text-align:left}}
 </style>
 </head>
@@ -86,11 +104,23 @@
       <label class="btn up" for="file">＋ 上傳海報</label>
       <input id="file" type="file" accept="image/*,video/mp4" multiple hidden>
       <button class="btn ghost" id="reloadTv" title="讓各店電視馬上套用">📺 立即更新電視</button>
+      <button class="btn ghost" id="openSet" title="開關各種資訊畫面">⚙ 輪播設定</button>
       <span class="status" id="status"></span>
     </div>
   </header>
   <div class="hint" id="hint">按住縮圖拖曳，就能調整播放順序（由左到右、由上到下播）。所有修改會自動儲存。</div>
   <main><div class="grid" id="grid"></div></main>
+</div>
+
+<div class="sheet" id="setSheet" hidden>
+  <div class="panel">
+    <h2>輪播設定<button id="closeSet" aria-label="關閉">×</button></h2>
+    <h3>要在電視上顯示的畫面（改了會自動儲存，電視 5 分鐘內套用）</h3>
+    <div id="setList"></div>
+    <h3>台灣彩券官網資料</h3>
+    <div class="off-st" id="offSt"></div>
+    <div class="acts"><button class="btn" id="refreshOff">🔄 立即從官網更新</button><span class="status" id="setStatus" style="color:var(--mute)"></span></div>
+  </div>
 </div>
 
 <div class="toast" id="toast"></div>
@@ -313,6 +343,39 @@
   $('reloadTv').addEventListener('click', async () => {
     await flush();
     try { await call('reload'); toast('已通知各店電視，幾分鐘內會重新整理。'); } catch (e) { if (e.message !== 'auth') toast('通知失敗：' + e.message, 4000); }
+  });
+
+  /* ───── 輪播設定 ───── */
+  let settings = [];
+  function renderSettings(j) {
+    settings = j.settings || [];
+    $('setList').innerHTML = settings.map((o, i) => '<div class="opt"><div class="t"><b>' + esc(o.label) + '</b><span>' + esc(o.desc) + '</span></div>' +
+      (o.type === 'switch'
+        ? '<label class="switch"><input type="checkbox" data-i="' + i + '"' + (o.value ? ' checked' : '') + '><span></span></label>'
+        : '<input type="number" min="0" max="20" inputmode="numeric" data-i="' + i + '" value="' + esc(o.value) + '">') + '</div>').join('');
+    $('offSt').innerHTML = (j.official || []).map(r => '<div><b>' + esc(r.label) + '</b><span>' + esc(r.status || '') + '<br>' + esc(r.updated) + '</span></div>').join('') ||
+      '<div><span>還沒有資料，按「立即從官網更新」。</span></div>';
+  }
+  $('openSet').addEventListener('click', async () => {
+    await flush();
+    $('setSheet').hidden = false; $('setStatus').textContent = '載入中…';
+    try { renderSettings(await call('settings')); $('setStatus').textContent = ''; }
+    catch (e) { if (e.message !== 'auth') $('setStatus').textContent = '⚠ ' + e.message; }
+  });
+  $('closeSet').addEventListener('click', () => { $('setSheet').hidden = true; });
+  $('setSheet').addEventListener('click', e => { if (e.target === $('setSheet')) $('setSheet').hidden = true; });
+  $('setList').addEventListener('change', async e => {
+    const o = settings[e.target.dataset.i]; if (!o) return;
+    const v = o.type === 'switch' ? e.target.checked : Number(e.target.value);
+    $('setStatus').textContent = '儲存中…';
+    try { renderSettings(await call('setSettings', { values: { [o.key]: v } })); $('setStatus').textContent = '✓ 已儲存，電視 5 分鐘內套用'; }
+    catch (err) { if (err.message !== 'auth') $('setStatus').textContent = '⚠ 儲存失敗：' + err.message; }
+  });
+  $('refreshOff').addEventListener('click', async () => {
+    $('refreshOff').disabled = true; $('setStatus').textContent = '連線台灣彩券官網中，約需 30 秒…';
+    try { renderSettings(await call('refreshOfficial')); $('setStatus').textContent = '✓ 更新完成'; }
+    catch (err) { if (err.message !== 'auth') $('setStatus').textContent = '⚠ ' + err.message; }
+    finally { $('refreshOff').disabled = false; }
   });
 
   if (pin) { status('載入中…'); call('list').then(start).catch(e => { if (e.message !== 'auth') logout('連線失敗：' + e.message); }); }
