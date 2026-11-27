@@ -122,12 +122,16 @@
     background:linear-gradient(180deg,#d6001c 0%,#9a0012 60%,#6e000d 100%);color:#fff;
     border:.6vh solid #ffd34d;box-shadow:0 1.2vh 3vh rgba(120,30,0,.45),inset 0 0 4vh rgba(255,211,77,.25)}
   .jc .g{font-size:7vh;font-weight:900;letter-spacing:.08em}
-  .jc .lbl{font-size:4vh;font-weight:800;margin-top:1.6vh;color:#ffe9a6}
-  .jc .amt{display:flex;align-items:baseline;justify-content:center;gap:.6vw;margin:1vh 0 1.8vh;color:#ffd34d;
-    text-shadow:0 0 2.4vh rgba(255,211,77,.65),0 .6vh 1vh rgba(0,0,0,.45)}
-  .jc .amt b{font-size:19vh;font-weight:900;line-height:1;letter-spacing:-.02em}
-  .jc .amt i{font-style:normal;font-size:8vh;font-weight:900}
-  .jc .amt.small b{font-size:13vh}
+  .jc .lbl{font-size:4.2vh;font-weight:900;margin-top:1.8vh;color:#7a0010;background:linear-gradient(180deg,#fff6c4,#ffd34d);
+    border-radius:5vh;padding:.4vh 2vw;box-shadow:0 .4vh .8vh rgba(0,0,0,.3)}
+  .jc .amt{display:flex;align-items:baseline;justify-content:center;gap:.4vw;margin:1.4vh 0 2vh;
+    filter:drop-shadow(0 0 .25vh #4a0008) drop-shadow(0 0 .25vh #4a0008) drop-shadow(0 0 .25vh #4a0008) drop-shadow(0 0 .25vh #4a0008)
+      drop-shadow(0 0 3vh rgba(255,230,120,.75)) drop-shadow(0 1vh 1.2vh rgba(0,0,0,.5))}
+  .jc .amt b{font-size:23vh;font-weight:900;line-height:1;letter-spacing:-.03em;color:#ffd34d;
+    background:linear-gradient(180deg,#ffffff 0%,#fff4b0 22%,#ffd21f 48%,#ff9a00 52%,#ffe46a 78%,#fff8d0 100%);
+    -webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent}
+  .jc .amt i{font-style:normal;font-size:9vh;font-weight:900;color:#fff}
+  .jc .amt.small b{font-size:15vh}
   .jc .next{font-size:3.4vh;font-weight:800;color:#5a0010;background:#ffe066;border-radius:1.2vh;padding:1vh 1.6vw}
   .jc .bonus{position:absolute;top:-2.6vh;left:50%;transform:translateX(-50%);white-space:nowrap;background:#fff;color:#c8001a;
     font-size:3.2vh;font-weight:900;padding:.6vh 1.6vw;border-radius:1.2vh;border:.4vh solid #ffd34d;box-shadow:0 .6vh 1.4vh rgba(0,0,0,.3)}
@@ -141,7 +145,7 @@
   .lgp .lg{height:8vh}
   .jc .g .lg{height:17vh;max-width:100%;filter:drop-shadow(0 0 .22vh #fff) drop-shadow(0 0 .22vh #fff) drop-shadow(0 0 .22vh #fff) drop-shadow(0 0 .22vh #fff) drop-shadow(0 .8vh 1vh rgba(0,0,0,.4))}
   .draw .head .lgp .lg{height:9vh}
-  .sc .top .lgp .lg{height:6.6vh}
+  .sc .top .lg{height:11vh;filter:drop-shadow(0 0 .22vh #fff) drop-shadow(0 0 .22vh #fff) drop-shadow(0 0 .22vh #fff) drop-shadow(0 0 .22vh #fff) drop-shadow(0 .6vh .8vh rgba(120,40,0,.4))}
 
   /* 刮刮樂 — 熱賣新品＋即將上市 */
   .sc{position:absolute;inset:0;overflow:hidden;color:#5a0010;display:flex;flex-direction:column;padding:2.8vh 3vw 2.4vh;box-sizing:border-box;
@@ -185,7 +189,6 @@
   .sb2 .li b i{font-style:normal;font-size:3vh;color:#fff;background:#c8001a;border-radius:1vh;padding:0 .7vw}
   .sb2 .li span{display:block;font-size:2.6vh;font-weight:700;color:#5a2a00;line-height:1.35;margin-top:.3vh}
   .sb2 .li.cur{background:#ffe066;box-shadow:inset .8vw 0 0 #c8001a}
-  .sb2 .li.cur b::after{content:'';}
   .sb2 .sn .li b i{background:#1b5fd6}
   .sb2 .note{text-align:center;font-size:2.1vh;color:#7a2a00;margin-top:1.2vh}
 
@@ -531,7 +534,7 @@
     var soon = (d.soon || []).map(function (f) {
       return '<div class="li"><b>' + esc(f.name) + (f.money ? '<i>$' + esc(f.money) + '</i>' : '') + '</b><span>' + esc(f.listing ? f.listing + ' 上市' : (f.memo || '')) + '</span></div>';
     }).join('');
-    w.innerHTML = '<div class="top">' + logo('刮刮樂', true) + '<h2>' + esc(d.title || '刮刮樂') + '</h2><span class="src">資料來源：台灣彩券官網</span></div>' +
+    w.innerHTML = '<div class="top">' + logo('刮刮樂') + '<h2>' + esc(d.title || '刮刮樂') + '</h2><span class="src">資料來源：台灣彩券官網</span></div>' +
       '<div class="main"><div class="ban"><img src="' + esc(d.banner) + '" alt=""></div><div class="side">' +
       (hot ? '<div><h3>熱賣中</h3><div class="list">' + hot + '</div></div>' : '') +
       (soon ? '<div class="sn"><h3 style="background:#1b5fd6">即將上市</h3><div class="list">' + soon + '</div></div>' : '') +
