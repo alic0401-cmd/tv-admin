@@ -227,6 +227,14 @@
   .pm .it{flex:0 1 44vw;display:flex;gap:2vw;align-items:center;min-width:0;border-radius:2.6vh;padding:2.4vh 1.8vw;
     background:linear-gradient(180deg,rgba(255,255,255,.12),rgba(0,0,0,.18));border:.5vh solid #ffd34d;box-shadow:0 1.2vh 3vh rgba(0,0,0,.4),inset 0 0 4vh rgba(255,211,77,.2)}
   .pm.one .it{flex-basis:70vw}
+  .pm:not(.one) .it{flex-direction:column;gap:1.2vh;padding:2vh 1.4vw}
+  .pm:not(.one) .it .im{flex:1;min-height:0;height:auto;max-width:100%;justify-content:center}
+  .pm:not(.one) .inf{flex:none;gap:.8vh;width:100%}
+  .pm:not(.one) .inf .hd{display:flex;align-items:center;justify-content:center;gap:1.2vw}
+  .pm:not(.one) .nm{font-size:5vh}.pm:not(.one) .pr{font-size:4.6vh}
+  .pm:not(.one) .amt b{font-size:11vh}.pm:not(.one) .amt i{font-size:6vh}
+  .pm:not(.one) .ft{display:flex;align-items:center;justify-content:center;gap:1.4vw}
+  .pm .dt,.pm .nm{white-space:nowrap}
   .pm .it .im{flex:none;height:100%;max-width:55%;display:flex;align-items:center}
   .pm .it img{max-height:100%;max-width:100%;object-fit:contain;border-radius:1.4vh;box-shadow:0 1.2vh 2.4vh rgba(0,0,0,.5);background:#fff}
   .pm .inf{flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:1.6vh;text-align:center}
@@ -616,10 +624,10 @@
     var cards = items.map(function (f) {
       var m = money(f.first), unit = m.replace(/[\d.,]/g, ''), amt = m.replace(/[^\d.,]/g, '');
       return '<div class="it"><div class="im"><img src="' + esc(f.pic) + '" alt=""></div><div class="inf">' +
-        '<div class="nm">' + esc(f.name) + '</div><div class="pr">$' + esc(Number(f.money).toLocaleString('en-US')) + '</div>' +
-        '<div class="lb">頭獎</div><div class="amt"><b>' + esc(amt) + '</b><i>' + esc(unit) + '</i></div>' +
-        (f.odds ? '<div class="od">總中獎率 ' + esc(Number(f.odds).toFixed(0)) + '%</div>' : '') +
-        (f.listing ? '<div class="dt">' + esc(f.listing) + ' 上市</div>' : '') + '</div></div>';
+        '<div class="hd"><div class="nm">' + esc(f.name) + '</div><div class="pr">$' + esc(Number(f.money).toLocaleString('en-US')) + '</div></div>' +
+        '<div class="amt"><span class="lb">頭獎　</span><b>' + esc(amt) + '</b><i>' + esc(unit) + '</i></div>' +
+        '<div class="ft">' + (f.odds ? '<div class="od">總中獎率 ' + esc(Number(f.odds).toFixed(0)) + '%</div>' : '') +
+        (f.listing ? '<div class="dt">' + esc(f.listing) + ' 上市</div>' : '') + '</div></div></div>';
     }).join('');
     w.innerHTML = '<div class="top">' + logo('刮刮樂') + '<h2>' + esc(d.title || '新春高額刮刮樂') + '</h2><span class="src">資料來源：台灣彩券官網</span></div>' +
       '<div class="row">' + cards + '</div><div class="note">投注不過度　助人又樂己　未滿18歲不得購買或兌領彩券</div>';
