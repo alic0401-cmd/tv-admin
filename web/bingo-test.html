@@ -1,0 +1,1192 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>BINGO落點開獎</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;700&display=swap');
+
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            margin: 0;
+            padding: 10px; /* 內邊距 */
+            min-height: 100vh;
+            overflow-x: hidden;
+            overflow-y: auto; /* 垂直滾動 */
+            transition: background 0.5s ease;
+            display: flex; /* 使用 flexbox */
+            flex-direction: column; /* 垂直排列 */
+            align-items: center; /* 水平居中 */
+        }
+
+        /* 隱藏滾動條但保留滾動功能 */
+        body::-webkit-scrollbar {
+            display: none; /* 隱藏滾動條 */
+        }
+
+        body {
+            -ms-overflow-style: none;  /* IE and Edge */
+            /* scrollbar-width: none;  Firefox */
+        }
+
+        .container {
+            width: 100%; /* 100% 寬度 */
+            /* padding: 20px; 內邊距 */
+            box-sizing: border-box; /* 包含內邊距和邊框 */
+            display: flex; /* 使用 flexbox */
+            flex-direction: column; /* 垂直排列 */
+            align-items: center; /* 水平居中 */
+        }
+
+        h1 {
+            color: #2c3e50;
+            text-align: center;
+            margin-top: 4px; margin-bottom: 4px; /* 縮減標題上方空白 */
+            transition: color 0.5s ease;
+        }
+
+        .controls {
+            background: white;
+            padding: 10px;
+            border-radius: 10px;
+            margin-top: 20px; /* 新增控制列上方間距 */
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+            text-align: center;
+            transition: background 0.5s ease;
+        }
+
+        .button {
+            background-color: #3498db;
+            color: white;
+            border: none;
+            padding: 10px 15px;
+            margin: 0 5px;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+
+        .button:hover {
+            background-color: #2980b9;
+        }
+
+        input[type="number"] {
+            padding: 8px;
+            border-radius: 5px;
+            border: 1px solid #ddd;
+            font-size: 14px;
+            outline: none;
+            transition: all 0.3s ease;
+        }
+
+        input[type="number"]:focus {
+            box-shadow: 0 0 5px rgba(52, 152, 219, 0.5);
+        }
+
+        .result-row {
+            display: flex;
+            /* align-items: center; */
+            background: white;
+            margin-bottom: -1px;
+            /* padding: 5px; */
+            /* border-radius: 5px; */
+            /* box-shadow: 0 2px 4px rgba(0,0,0,0.1); */
+            overflow-x: auto;
+            overflow-y: hidden;
+            white-space: nowrap;
+            /* width: 100%; */
+            transition: background 0.5s ease;
+        }
+
+        .draw-term {
+            min-width: 90px;
+            width: 150px;
+            flex-shrink: 0;
+            font-weight: bold;
+            padding-right: 10px;
+            color: #2c3e50;
+            text-align: right;
+            transition: color 0.5s ease;
+            /* border: 1px solid #a9a9a9; */
+        }
+
+        .draw-term .high-low,
+        .draw-term .odd-even {
+            display: inline-block;
+            margin-left: 5px;
+            width: 25px;
+            height: 25px;
+            text-align: center;
+            border-radius: 5px;
+            font-size: 18px;
+            font-weight: normal;
+        }
+
+        .draw-term .high-low.high {
+            background-color: #0026ff; /* 大是藍色 */
+            color: #fff;
+            font-weight: bold;
+        }
+
+        .draw-term .high-low.low {
+            background-color: #ff0000; /* 小是紅色 */
+            color: #fff;
+            font-weight: bold;  
+        }
+
+        .draw-term .odd-even.odd {
+            background-color: #db4dff; /* 單是藍色 */
+            color: #fff;
+            font-weight: bold;
+        }
+
+        .draw-term .odd-even.even {
+            background-color: #00ac1d; /* 雙是黃色 */
+            color: #fff;
+            font-weight: bold;
+        }
+
+        .draw-term .high-low.none,
+        .draw-term .odd-even.none {
+            background-color: #d6d6d6; /* 沒有的話用灰色 */
+            color: #fff;
+        }
+        .theme-pro .draw-term .high-low.none,
+        .theme-pro .draw-term .odd-even.none {
+            background-color: #313131; /* 沒有的話用灰色 */
+            color: #fff;
+        }
+        .number-table {
+            display: table;
+            flex: 1;
+            margin: 0;
+            border-collapse: collapse;
+            table-layout: fixed;
+            width: calc(100% - 160px); /* 減去期號的寬度 */
+        }
+
+        .number-cell {
+            border: 1px solid #a9a9a9;
+            padding: 2px 0;
+            text-align: center;
+            width: 1.25%; /* 100% / 80 */
+            height: auto;
+            aspect-ratio: 1; /* 保持正方形 */
+            font-size: calc(0.5vw + 0.3em); /* 響應式字體大小 */
+            font-weight: bold; /* 加粗數字 */
+            position: relative;
+            vertical-align: middle;
+        }
+
+        .winning {
+            background-color: #f1c40f;
+            color: white;
+            font-weight: bold;
+        }
+
+        .latest-winning {
+            background-color: #f1c40f;
+            color: white;
+            font-weight: bold;
+        }
+
+        .draw-info {
+            display: none;
+        }
+
+        #results-container {
+            width: 100%;
+            padding-bottom: 10px;
+        }
+
+        @media screen and (max-width: 768px) {
+            .draw-term {
+                min-width: 70px;
+            }
+
+            .number-table {
+                width: calc(100% - 80px);
+            }
+
+            .number-cell {
+                font-size: calc(0.4vw + 0.3em);
+                padding: 1px 0;
+            }
+        }
+
+        /* 移除重複的樣式 */
+        .number-table {
+            margin-bottom: 0;
+        }
+
+        /* 修改配色主題樣式 */
+        .theme-bright {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+        }
+
+        .theme-bright .controls,
+        .theme-bright .result-row {
+            background: white;
+        }
+
+        .theme-bright .button {
+            background-color: #3498db;
+        }
+
+        .theme-bright .button:hover {
+            background-color: #2980b9;
+        }
+
+        .theme-bright input[type="number"] {
+            background: #f8f9fa;
+            border: 1px solid #ddd;
+            color: #2c3e50;
+        }
+
+        .theme-bright .controls span {
+            color: #2c3e50;
+        }
+        .theme-bright .winning {
+            background-color: #CCFFCC;
+            color: #2c2828 !important;
+        }
+        .theme-bright .latest-winning {
+            background-color: #CCFFCC;/* 配色1開出 */
+            color: #332f2f !important;
+        }
+        .theme-soft {
+            background: linear-gradient(135deg, #e0f4ff 0%, #d4e9e2 100%);
+        }
+
+        .theme-soft .controls,
+        .theme-soft .result-row {
+            background: rgba(255, 255, 255, 0.9);
+        }
+
+        .theme-soft .button {
+            background-color: #88c9bf;
+        }
+
+        .theme-soft .button:hover {
+            background-color: #76b5ac;
+        }
+
+        .theme-soft input[type="number"] {
+            background: rgba(255, 255, 255, 0.8);
+            border: 1px solid #a8e6cf;
+            color: #2c3e50;
+        }
+
+        .theme-soft .controls span {
+            color: #2c3e50;
+        }
+        .theme-soft .winning {
+            background-color: #FFFF93;/* 配色2開出 */
+            color: #3f3f3f !important;
+        }
+        .theme-soft .latest-winning {
+            background-color: #FFFF93;/* 配色2第一條開出 */
+            color: #3f3f3f !important;
+        }
+        .theme-pro {
+            background: #282c34;
+        }
+
+        .theme-pro .controls,
+        .theme-pro .result-row {
+            background: #4d4f53;
+        }
+
+        .theme-pro .button {
+            background-color: #9c9c9c;
+            color: #f3f3f3;
+        }
+
+        .theme-pro .button:hover {
+            background-color: #c9c9c9;
+        }
+
+        .theme-pro input[type="number"] {
+            background: #343538;
+            border: 1px solid #585c65;
+            color: #abb2bf;
+        }
+        .theme-pro .winning {
+            background-color: #d3d3d3;
+        }
+        .theme-pro .number-cell.winning {
+            color: #000000; /* 將中獎數字變成黑色 */
+        }
+        .theme-pro .latest-winning {
+            background-color: #d3d3d3;
+        }
+        .theme-pro .number-cell.latest-winning {
+            color: #000000; /* 將中獎數字變成黑色 */
+        }
+        .theme-pro .controls span {
+            color: #abb2bf;
+        }
+        
+        .theme-pro .number-table {
+            background: #4c4c4c;
+        }
+
+        .theme-gem {
+            background: linear-gradient(135deg, #a7c6ed, #f1c40f);
+        }
+
+        .theme-gem .controls,
+        .theme-gem .result-row {
+            background: rgba(255, 255, 255, 0.9);
+        }
+
+        .theme-gem .button {
+            background-color: #e67e22;
+        }
+        
+        .theme-gem .button:hover {
+            background-color: #d35400;
+        }
+
+        .theme-gem input[type="number"] {
+            background: #fef9e7;
+            border: 1px solid #e67e22;
+            color: #2c3e50;
+        }
+
+        .theme-gem .controls span {
+            color: #e67e22;
+        }
+
+        .theme-candy {
+            background: linear-gradient(135deg, #ff9a9e, #fad0c4);
+        }
+
+        .theme-candy .controls,
+        .theme-candy .result-row {
+            background: rgba(255, 255, 255, 0.9);
+        }
+
+        .theme-candy .button {
+            background-color: #ff6b81;
+        }
+
+        .theme-candy .button:hover {
+            background-color: #ff4757;
+        }
+
+        .theme-candy input[type="number"] {
+            background: #ffe6e9;
+            border: 1px solid #ff6b81;
+            color: #2c3e50;
+        }
+
+        .theme-candy .controls span {
+            color: #ff6b81;
+        }
+
+        .theme-gold {
+            background: linear-gradient(135deg, #f9d423, #f9d423);
+        }
+
+        .theme-gold .controls,
+        .theme-gold .result-row {
+            background: rgba(255, 255, 255, 0.9);
+        }
+
+        .theme-gold .button {
+            background-color: #f1c40f;
+        }
+
+        .theme-gold .button:hover {
+            background-color: #e67e22;
+        }
+
+        .theme-gold input[type="number"] {
+            background: #dcf02d46;
+            border: 1px solid #f1c40f;
+            color: #2c3e50;
+        }
+
+        .theme-gold .controls span {
+            color: #f1c40f;
+        }
+
+        .theme-stone {
+            background: linear-gradient(135deg, #bdc3c7, #2c3e50);
+        }
+
+        .theme-stone .controls,
+        .theme-stone .result-row {
+            background: rgba(255, 255, 255, 0.9);
+        }
+
+        .theme-stone .button {
+            background-color: #7f8c8d;
+        }
+
+        .theme-stone .button:hover {
+            background-color: #95a5a6;
+        }
+
+        .theme-stone input[type="number"] {
+            background: #ceee19;
+            border: 1px solid #7f8c8d;
+            color: #2c3e50;
+        }
+
+        .theme-stone .controls span {
+            color: #7f8c8d;
+        }
+
+        .theme-button {
+            background-color: #95a5a6;
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            margin: 0 5px;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+
+        .theme-button.active {
+            background-color: #2c3e50;
+        }
+
+        .theme-bright .number-cell {
+            color: #ffffff;
+        }
+
+        .theme-soft .number-cell {
+            color: #f3f3f3;
+        }
+
+        .theme-pro .number-cell {
+            color: #555555;
+        }
+        .theme-pro .draw-term {
+            color: #dddddd;
+        }
+        .theme-gem .number-cell {
+            color: #ebebeb;
+        }
+        .theme-gem .winning {
+            background-color: #e67e22;
+            color: #f3f3f3 !important;
+        }
+        .theme-gem .latest-winning {
+            background-color: #e67e22;
+            color: #ffffff !important;
+        }
+        .theme-candy .number-cell {
+            color: #ebebeb;
+        }
+        .theme-candy .winning {
+            background-color: #ff6b81;
+            color: #ffffff !important;
+        }
+        .theme-candy .latest-winning {
+            background-color: #ff6b81;
+            color: #ffffff !important;
+        }
+        
+        .theme-gold .number-cell {
+            color: #ececec;
+            border: 1px solid #df7979;
+        }
+        .theme-gold .winning {
+            background-color: #f1c40f;
+        }
+        .theme-gold .latest-winning {
+            background-color: #f1c40f;
+        }
+        .theme-gold .number-cell.latest-winning {
+            color: #ffffff; /* 將中獎數字變成黑色 */
+        }
+        .theme-gold .number-cell.winning {
+            color: #ffffff; /* 將中獎數字變成黑色 */
+        }
+
+
+        .theme-stone .number-cell {
+            color: #ececec;
+        }
+        .theme-stone .winning {
+            background-color: #f1c40f;
+            color: #444444 !important;
+        }
+        .theme-stone .latest-winning {
+            background-color: #f1c40f;
+            color: #444444 !important;
+        }
+        .theme-bright h1 {
+            color: #2c3e50;
+        }
+
+        .theme-soft h1 {
+            color: #2c3e50;
+        }
+
+        .theme-pro h1 {
+            color: #abb2bf;
+        }
+
+        .theme-gem h1 {
+            color: #e67e22;
+        }
+
+        .theme-candy h1 {
+            color: #ff0d31;
+        }
+
+        .theme-gold h1 {
+            color: #2e2b21;
+        }
+
+        .theme-stone h1 {
+            color: #1e2324;
+        }
+
+        .number-cell.super {
+            background-color: #ff0000; /* 超級獎號用紅色標記 */
+            color: #fff;
+        }
+
+        .theme-bright .number-cell.super {
+            background-color: #003399 !important; /* 配色1超級獎號 */
+            color: #fff !important;
+        }
+
+        .theme-soft .number-cell.super {
+            background-color: #ff6347; /* 番茄紅 */
+            color: #fff !important;
+        }
+
+        .theme-pro .number-cell.super {
+            background-color: #ff4500; /* 橙紅色 */
+            color: #fff !important;
+        }
+
+        .theme-gem .number-cell.super {
+            background-color: #ff1493; /* 深粉紅 */
+            color: #fff !important;
+        }
+
+        .theme-candy .number-cell.super {
+            background-color: #eeff56; /* 熱粉紅 */
+            color: #ff7300 !important;
+        }
+
+        .theme-gold .number-cell.super {
+            background-color: #7473ff; /* 金色 */
+            color: #fff !important;
+        }
+
+        .theme-stone .number-cell.super {
+            background-color: #4533f3; /* 深紅色 */
+            color: #fff !important;
+        }
+
+        #countdown-timer {
+            display: inline-block;
+            margin-right: 120px !important;
+            font-weight: bold;
+            font-size: 16px; /* 字體大小 */
+            color: #2c3e50; /* 字體顏色 */
+            background-color: #ecf0f1; /* 背景顏色 */
+            padding: 5px 10px; /* 內邊距 */
+            border-radius: 5px; /* 圓角 */
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1); /* 陰影 */
+            transition: background-color 0.3s ease, color 0.3s ease; /* 過渡效果 */
+        }
+
+        /* 閃爍效果 */
+        .blink {
+            animation: blink-animation 1s steps(50, start) infinite;
+            -webkit-animation: blink-animation 1s steps(50, start) infinite;
+        }
+
+        @keyframes blink-animation {
+            to {
+                background-color: #1c1d1d;
+                color: #ffffff;
+            }
+        }
+
+        @-webkit-keyframes blink-animation {
+            to {
+                background-color: #dfebeb;
+                color: #1c1d1d;
+            }
+        }
+
+        /* 新增表頭列的樣式 */
+        .header-row {
+            background-color: #f0f0f0 !important;
+            font-weight: bold;
+            position: sticky;
+            top: 0;
+            z-index: 10;
+        }
+
+        .theme-pro .header-row {
+            background-color: #2c2c2c !important;
+        }
+
+        .header-row .draw-term {
+            color: #ffffff;
+            font-weight: bold;
+            /* margin-right: 72px; */
+            text-align: justify;
+            background: #FF6500;/* 配色1期數 */
+            padding-left: 20px;
+            width: 130px;
+        }
+
+        .theme-pro .header-row .draw-term {
+            color: #fff;
+            background: #7e7e7e  !important;
+        }
+
+        .header-row .number-cell {
+            background-color: #FF6500 !important;/* 配色1號碼條 */
+            color: #ffffff !important;
+            font-weight: bold;
+            border: 1px solid #ccc;
+        }
+        .theme-soft .header-row .number-cell {
+            background-color: #FF6500 !important;/* 配色2號碼條 */
+            color: #ffffff !important;
+            font-weight: bold;
+            border: 1px solid #ccc;
+        }
+        .theme-soft .header-row .draw-term {
+            background-color: #FF6500 !important;
+            color: #ffffff !important;
+            font-weight: bold;
+            border: 1px solid #ccc;
+        }
+
+        .theme-pro .header-row .number-cell {
+            background-color: #7e7e7e  !important;
+            color: #fff !important;
+            border: 1px solid  #a9a9a9;
+        }
+
+        .header-row .high-low.none,
+        .header-row .odd-even.none {
+            background-color: #e0e0e0;
+            color: #333;
+            font-weight: bold;
+        }
+
+        .theme-pro .header-row .high-low.none,
+        .theme-pro .header-row .odd-even.none {
+            background-color: #444;
+            color: #fff;
+        }
+
+        /* 最新開獎號碼樣式 */
+        .latest-numbers {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin: 20px 0;
+            padding: 10px;
+            background: rgba(255,255,255,0.9);
+            border-radius: 10px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            max-width: 90%;
+            margin-top: 20px; /* 新增最新號碼區塊上方間距 */
+            align-items: center; /* 垂直置中 */
+            justify-content: flex-start; /* 靠左對齊 */
+        }
+
+        .latest-term {
+            font-weight: bold;
+            margin-right: 20px;
+            font-size: 18px;
+            min-width: 100px; /* 固定期數寬度 */
+            color: #2c3e50;
+        }
+
+        .theme-pro .latest-term {
+            color: #ffffff !important;
+            text-shadow: 0 1px 3px rgba(0,0,0,0.5);
+        }
+
+        .number-ball {
+            width: 50px;
+            height: 50px;
+            margin: 5px; /* 增加球體間距 */
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 24px;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.3);
+            box-shadow: 0 4px 6px rgba(0,0,0,0.3);
+            color: #ffffff !important;
+        }
+
+        .super-ball {
+            filter: brightness(1.2);
+        }
+
+        /* 新增主題配色 */
+        .theme-bright .number-ball { 
+            background-color: #e9f810; 
+            color: #000000 !important;
+        } /* 藍色 */
+        .theme-bright .super-ball {
+            background-color: #e74c3c; 
+            color: hsl(0, 0%, 100%) !important;
+        } /* 紅色 */
+
+        .theme-soft .number-ball { background-color: #639b93; } /* 青綠色 */
+        .theme-soft .super-ball { background-color: #e67e22; } /* 橘色 */
+
+        .theme-pro .number-ball { 
+            background-color: #5481cf;
+            color: #ffffff !important;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.5);
+        }
+        .theme-pro .super-ball { 
+            background-color: #65c44f !important;
+            filter: none;
+        }
+
+        .theme-gem .number-ball { background-color: #9f7aea; } /* 紫色 */
+        .theme-gem .super-ball { background-color: #f6ad55; } /* 橙色 */
+
+        .theme-candy .number-ball { background-color: #f687b3; } /* 粉紅色 */
+        .theme-candy .super-ball { 
+            background-color: #24e76f; 
+            color: #ffffff !important;
+        } /* 薄荷綠 */
+
+        .theme-gold .number-ball { 
+            background-color: #d69e2e; /* 金色 */
+            text-shadow: 2px 2px 3px rgba(0,0,0,0.3);
+        }
+        .theme-gold .super-ball { 
+            background-color: #636aee; /* 深紅色 */
+        }
+
+        .theme-stone .number-ball { 
+            background-color: #4a5568; /* 石板灰 */
+            color: #ffffff !important;
+        }
+        .theme-stone .super-ball { 
+            background-color: #ee972d; /* 砂岩橙 */
+        }
+
+        @media (max-width: 768px) {
+            .number-ball {
+                width: 40px;  /* 手機版放大尺寸 */
+                height: 40px;
+                font-size: 20px;  /* 手機版字體放大 */
+            }
+        }
+
+        /* 專業主題調整 */
+        .theme-pro .latest-numbers {
+            background: rgba(78, 81, 88, 0.9) !important; /* 深色背景 */
+        }
+
+        /* 在 latest-numbers 樣式區塊新增資訊顯示樣式 */
+        .latest-info {
+            display: flex;
+            gap: 15px;
+            /* margin-left: 20px; */
+            font-size: 32px;
+        }
+
+        .latest-info span {
+            padding: 1px 5px;
+            border-radius: 5px;
+            font-weight: bold;
+        }
+
+        /* 主題配色調整 */
+        .theme-bright .latest-info .high { background: #0026ff; color: white; }
+        .theme-bright .latest-info .low { background: #ff0000; color: white; }
+        .theme-bright .latest-info .odd { background: #db4dff; color: white; }
+        .theme-bright .latest-info .even { background: #00ac1d; color: white; }
+
+        .theme-pro .latest-info .high { background: #4a90e2; color: white; }
+        .theme-pro .latest-info .low { background: #d0021b; color: white; }
+        .theme-pro .latest-info .odd { background: #9013fe; color: white; }
+        .theme-pro .latest-info .even { background: #7ed321; color: white; }
+
+    </style>
+
+    <style>
+        /* 電視模式（網址加 ?tv=1）：隱藏標題與按鈕，畫面放不下的舊期數直接截掉 */
+        body.tv { overflow: hidden; padding: 6px; }
+        body.tv h1, body.tv .controls, body.tv #update-status { display: none; }
+        body.tv .latest-numbers { margin: 0.3vw 0 0.6vw; max-width: 100%; width: 100%; box-sizing: border-box;
+            flex-wrap: nowrap; gap: 0.25vw; padding: 0.4vw 0.6vw; }
+        body.tv .latest-numbers > div:first-child { gap: 0.8vw !important; flex-shrink: 0; }
+        body.tv .latest-term { font-size: 1.5vw; min-width: 0; margin-right: 0.3vw; }
+        body.tv .latest-info { font-size: 1.9vw; gap: 0.4vw; }
+        body.tv .number-ball { width: 3.3vw; height: 3.3vw; margin: 0 0.05vw; font-size: 1.75vw; flex-shrink: 0; }
+        /* 表格：格子一律正方形，大小由螢幕寬度算出（--cs 每格邊長、--tw 期數欄寬），80 格剛好放滿 */
+        body.tv .result-row { overflow: hidden; }
+        body.tv .draw-term { width: var(--tw); min-width: var(--tw); height: var(--cs); box-sizing: border-box;
+            padding: 0 0 0 calc(var(--cs) * 0.1); font-size: calc(var(--cs) * 0.72);
+            line-height: var(--cs); white-space: nowrap; overflow: hidden; text-align: left; }
+        body.tv .header-row .draw-term { padding-left: calc(var(--cs) * 0.5); }
+        body.tv .draw-term .high-low, body.tv .draw-term .odd-even { width: calc(var(--cs) * 0.86); height: calc(var(--cs) * 0.86);
+            line-height: calc(var(--cs) * 0.86); font-size: calc(var(--cs) * 0.62); margin-left: calc(var(--cs) * 0.12);
+            border-radius: calc(var(--cs) * 0.15); vertical-align: middle; }
+        body.tv .number-table { width: calc(var(--cs) * 80); flex: none; }
+        body.tv .number-cell { width: var(--cs); height: var(--cs); aspect-ratio: auto; padding: 0; box-sizing: border-box;
+            font-size: calc(var(--cs) * 0.56); line-height: 1; letter-spacing: -0.03em; overflow: hidden; }
+        .latest-numbers:empty { display: none; } /* 還沒抓到號碼時不顯示空白圓框 */
+    </style>
+    <script>
+        if (/[?&]tv=1/.test(location.search)) {
+            const fit = () => {
+                const W = document.documentElement.clientWidth - 12, H = window.innerHeight;
+                const cs = Math.max(8, Math.floor(W / 87));                 // 每格邊長（正方形）；期數欄約佔 7 格寬
+                document.body.style.setProperty('--cs', cs + 'px');
+                document.body.style.setProperty('--tw', (W - cs * 80) + 'px'); // 剩下的寬度給期數欄
+                const rows = Math.floor((H - W * 0.045 - cs * 2) / cs);       // 扣掉號碼球列與表頭
+                return Math.min(50, Math.max(10, rows));
+            };
+            document.addEventListener('DOMContentLoaded', () => {
+                document.body.classList.add('tv');
+                document.getElementById('query-count').value = fit();
+            });
+            window.addEventListener('resize', fit);
+        }
+    </script>
+</head>
+<body>
+    <div class="container"> <!-- 新增大容器 -->
+        <h1>BINGO落點開獎</h1>
+        <div id="latest-numbers" class="latest-numbers"></div>
+        <div class="controls">
+            <div id="countdown-timer" style="display: inline-block; margin-right: 15px; font-weight: bold;">更新倒數：--:--</div>
+            <button class="button" id="fetch-results">更新結果</button>
+            <span>查詢期數：</span>
+            <input type="number" id="query-count" value="40" min="1" max="50" style="width: 60px;">
+            <span style="margin-left: 15px;">配色主題：</span>
+            <button class="theme-button active" data-theme="bright">明亮</button>
+            <button class="theme-button" data-theme="soft">柔和</button>
+            <button class="theme-button" data-theme="pro">專業</button>
+            <button class="theme-button" data-theme="gem">寶石</button>
+            <button class="theme-button" data-theme="candy">糖果</button>
+            <button class="theme-button" data-theme="gold">黃金</button>
+            <button class="theme-button" data-theme="stone">石頭</button>
+        </div>
+        <div id="results-container">
+            <div class="result-row header-row">
+                <div class="draw-term">
+                    期數
+                    <!-- <span class="high-low none">大小</span>
+                    <span class="odd-even none">單雙</span> -->
+                </div>
+                <table class="number-table">
+                    <tr>
+                        <!-- 使用與一般資料列相同的樣式，只是不標記中獎號碼 -->
+                        <td class="number-cell">01</td>
+                        <td class="number-cell">02</td>
+                        <td class="number-cell">03</td>
+                        <td class="number-cell">04</td>
+                        <td class="number-cell">05</td>
+                        <!-- ... 重複到 80 ... -->
+                        <td class="number-cell">80</td>
+                    </tr>
+                </table>
+            </div>
+        </div>
+        <div id="update-status" style="margin-top: 10px; font-weight: bold;"></div> <!-- 新增提示容器 -->
+    </div>
+
+    <script>
+        let lastResults = null; // 用於存儲上次的結果
+        let countdownInterval; // 用於存儲倒數計時的 interval
+
+        function getCurrentDate() {
+            const now = new Date(Date.now() + (new Date().getTimezoneOffset() + 480) * 60000); // 台北時間
+            const currentHour = now.getHours();
+            const currentMinute = now.getMinutes();
+
+            if (currentHour < 7 || (currentHour === 7 && currentMinute < 5)) {
+                now.setDate(now.getDate() - 1);
+            }
+
+            return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+        }
+
+        function createNumberTable(winningNumbers, isLatest = false, drawTerm, highLowTop, oddEvenTop, bullEyeTop) {
+            const resultRow = document.createElement('div');
+            resultRow.className = 'result-row';
+
+            // 添加期號和大小單雙資料
+            const termDiv = document.createElement('div');
+            termDiv.className = 'draw-term';
+
+            const highLowClass = highLowTop === '大' ? 'high' : highLowTop === '小' ? 'low' : 'none';
+            const oddEvenClass = oddEvenTop === '單' ? 'odd' : oddEvenTop === '雙' ? 'even' : 'none';
+
+            termDiv.innerHTML = `${drawTerm} <span class="high-low ${highLowClass}">${highLowTop}</span> <span class="odd-even ${oddEvenClass}">${oddEvenTop}</span>`;
+            resultRow.appendChild(termDiv);
+
+            // 創建表格
+            const table = document.createElement('table');
+            table.className = 'number-table';
+            const row = document.createElement('tr');
+
+            for (let i = 1; i <= 80; i++) {
+                const cell = document.createElement('td');
+                cell.className = 'number-cell';
+                cell.textContent = i.toString().padStart(2, '0');
+
+                if (winningNumbers.has(i)) {
+                    cell.classList.add(isLatest ? 'latest-winning' : 'winning');
+                }
+
+                if (i === parseInt(bullEyeTop)) {
+                    cell.classList.add('super'); // 標記超級獎號
+                }
+
+                row.appendChild(cell);
+            }
+
+            table.appendChild(row);
+            resultRow.appendChild(table);
+            return resultRow;
+        }
+
+        function fetchResults(isManual = false) {
+            const queryCount = parseInt(document.getElementById('query-count').value);
+            const currentDate = getCurrentDate();
+            const url = `https://api.taiwanlottery.com/TLCAPIWeB/Lottery/BingoResult?openDate=${currentDate}&pageNum=1&pageSize=${queryCount}`;
+
+            fetch(url)
+                .then(response => response.json())
+                .then(data => {
+                    const results = data.content.bingoQueryResult;
+                    
+                    // 新增最新開獎號碼顯示
+                    if(results.length > 0) {
+                        const latestResult = results[0];
+                        const latestNumbersDiv = document.getElementById('latest-numbers');
+                        latestNumbersDiv.innerHTML = '';
+                        
+                        // 期數和資訊容器
+                        const infoContainer = document.createElement('div');
+                        infoContainer.style.display = 'flex';
+                        infoContainer.style.alignItems = 'center';
+                        infoContainer.style.gap = '20px';
+
+                        // 期數
+                        const termDiv = document.createElement('div');
+                        termDiv.className = 'latest-term';
+                        termDiv.textContent = `第 ${latestResult.drawTerm} 期`;
+                        infoContainer.appendChild(termDiv);
+
+                        // 大小單雙資訊
+                        const infoDiv = document.createElement('div');
+                        infoDiv.className = 'latest-info';
+                        infoDiv.innerHTML = `
+                            <span class="${latestResult.highLowTop === '大' ? 'high' : 'low'}">${latestResult.highLowTop}</span>
+                            <span class="${latestResult.oddEvenTop === '單' ? 'odd' : 'even'}">${latestResult.oddEvenTop}</span>
+                        `;
+                        infoContainer.appendChild(infoDiv);
+                        
+                        latestNumbersDiv.appendChild(infoContainer);
+
+                        // 加入普通號碼
+                        latestResult.bigShowOrder.forEach(num => {
+                            const ball = document.createElement('div');
+                            ball.className = 'number-ball';
+                            ball.textContent = num.padStart(2, '0');
+                            latestNumbersDiv.appendChild(ball);
+                        });
+
+                        // 加入超級獎號
+                        if(latestResult.bullEyeTop) {
+                            const superBall = document.createElement('div');
+                            superBall.className = 'number-ball super-ball';
+                            superBall.textContent = latestResult.bullEyeTop.padStart(2, '0');
+                            latestNumbersDiv.appendChild(superBall);
+                        }
+                    }
+
+                    const currentResultsString = JSON.stringify(results);
+                    const updateStatusElement = document.getElementById('update-status');
+
+                    if (lastResults !== currentResultsString) {
+                        lastResults = currentResultsString;
+                        const resultsContainer = document.getElementById('results-container');
+                        
+                        // 創建標題列
+                        const headerRow = document.createElement('div');
+                        headerRow.className = 'result-row header-row';
+                        
+                        const headerTerm = document.createElement('div');
+                        headerTerm.className = 'draw-term';
+                        headerTerm.innerHTML = `期數`;
+                        
+                        const headerTable = document.createElement('table');
+                        headerTable.className = 'number-table';
+                        const headerTableRow = document.createElement('tr');
+                        
+                        for (let i = 1; i <= 80; i++) {
+                            const cell = document.createElement('td');
+                            cell.className = 'number-cell';
+                            cell.textContent = i.toString().padStart(2, '0');
+                            headerTableRow.appendChild(cell);
+                        }
+                        
+                        headerTable.appendChild(headerTableRow);
+                        headerRow.appendChild(headerTerm);
+                        headerRow.appendChild(headerTable);
+                        
+                        // 清空容器並添加標題列
+                        resultsContainer.innerHTML = '';
+                        resultsContainer.appendChild(headerRow);
+
+                        // 添加結果
+                        results.forEach((result, index) => {
+                            const winningNumbers = new Set(result.bigShowOrder.map(num => parseInt(num)));
+                            const table = createNumberTable(
+                                winningNumbers, 
+                                index === 0, 
+                                result.drawTerm, 
+                                result.highLowTop || '－', 
+                                result.oddEvenTop || '－',
+                                result.bullEyeTop || '－'
+                            );
+                            resultsContainer.appendChild(table);
+                        });
+                        updateStatusElement.textContent = '已更新資料';
+                        
+                        // 無論是否有新資料都重新排程
+                        if (!isManual) {
+                            scheduleRandomUpdate();
+                        }
+                    } else {
+                        updateStatusElement.textContent = '沒有新資料';
+                    }
+                })
+                .catch(error => {
+                    console.error('錯誤:', error);
+                    const resultsContainer = document.getElementById('results-container');
+                    resultsContainer.innerHTML = '獲取資料時發生錯誤';
+                })
+                .finally(() => {
+                    // 確保即使出錯也會重新排程
+                    if (!isManual) {
+                        scheduleRandomUpdate();
+                    }
+                });
+        }
+
+        // 修改倒數顯示更新函數
+        function updateCountdownDisplay(seconds, element) {
+            const mins = Math.floor(seconds / 60);
+            const secs = seconds % 60;
+            element.textContent = `下次更新：${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+        }
+
+        // 修改隨機更新排程函式
+        function scheduleRandomUpdate() {
+            const countdownElement = document.getElementById('countdown-timer');
+            const interval = Math.floor(Math.random() * 5000) + 15000; // 15-20秒
+            
+            // 清除舊計時器
+            clearInterval(countdownInterval);
+            
+            // 初始化倒數時間
+            let remaining = Math.floor(interval / 1000);
+            updateCountdownDisplay(remaining, countdownElement);
+            
+            // 啟動新計時器
+            countdownInterval = setInterval(() => {
+                remaining--;
+                
+                if(remaining >= 0) {
+                    updateCountdownDisplay(remaining, countdownElement);
+                } else {
+                    clearInterval(countdownInterval); // 計時結束清除計時器
+                    countdownElement.textContent = "準備更新中...";
+                    // 計時結束後才建立下一次排程
+                    setTimeout(() => {
+                        fetchResults();
+                    }, 1000); // 延遲1秒後執行更新
+                }
+            }, 1000);
+
+            // 設定主要更新計時器
+            const timeoutId = setTimeout(() => {
+                // 計時結束時不做任何事，由上面的interval處理後續
+            }, interval);
+
+            // 清理計時器
+            window.addEventListener('beforeunload', () => {
+                clearTimeout(timeoutId);
+                clearInterval(countdownInterval);
+            });
+        }
+
+        // 修改初始化載入程式碼
+        document.addEventListener('DOMContentLoaded', () => {
+            initThemeButtons();
+            initScrollWheelForInput();
+            fetchResults();  // 初始載入
+            // 啟動首次自動更新(倒數會在scheduleRandomUpdate中處理)
+            scheduleRandomUpdate(); 
+        });
+
+        // 新增主題切換功能
+        function initThemeButtons() {
+            const themeButtons = document.querySelectorAll('.theme-button');
+            const body = document.body; // 改為對整個 body 套用主題
+
+            themeButtons.forEach(button => {
+                button.addEventListener('click', () => {
+                    // 移除所有主題類別
+                    body.classList.remove('theme-bright', 'theme-soft', 'theme-pro', 'theme-gem', 'theme-candy', 'theme-gold', 'theme-stone');
+                    // 添加選中的主題類別
+                    body.classList.add(`theme-${button.dataset.theme}`);
+                    
+                    // 更新按鈕狀態
+                    themeButtons.forEach(btn => btn.classList.remove('active'));
+                    button.classList.add('active');
+
+                    // 儲存主題設定
+                    localStorage.setItem('bingo-theme', button.dataset.theme);
+                });
+            });
+
+            // 載入儲存的主題設定
+            const savedTheme = localStorage.getItem('bingo-theme') || 'bright';
+            const savedThemeButton = document.querySelector(`[data-theme="${savedTheme}"]`);
+            if (savedThemeButton) {
+                savedThemeButton.click();
+            }
+        }
+
+        // 新增滾輪事件監聽器
+        function initScrollWheelForInput() {
+            const input = document.getElementById('query-count');
+            input.addEventListener('wheel', (event) => {
+                event.preventDefault();
+                const step = event.deltaY < 0 ? 1 : -1;
+                const newValue = Math.min(Math.max(parseInt(input.value) + step, parseInt(input.min)), parseInt(input.max));
+                input.value = newValue;
+            });
+        }
+    </script>
+</body>
+</html>
