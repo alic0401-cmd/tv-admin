@@ -1,4 +1,4 @@
 {
   "player": { "version": "1.2.2", "url": "https://alic0401-cmd.github.io/tv-admin/player/index.html", "sha256": "158c802e72c4f03851128c22c05f4afffe8d532818627630a4e709d41ead2123" },
-  "apk": { "versionCode": 19, "versionName": "1.0.19", "url": "https://alic0401-cmd.github.io/tv-admin/app/tv-player.apk", "sha256": "9ed8f1456ce8916efb2c467e1def83fa714008de3c3797703501bb805379c169" }
+  "apk": { "versionCode": 20, "versionName": "1.0.20", "url": "https://alic0401-cmd.github.io/tv-admin/app/tv-player.apk", "sha256": "f1fb3c66c168e45429ec5fa351ad9d01a854726a874dd9ad438a419617ae5960" }
 }
