@@ -839,7 +839,7 @@
         /* 表格：格子一律正方形，大小由螢幕寬度算出（--cs 每格邊長、--tw 期數欄寬），80 格剛好放滿 */
         body.tv .result-row { overflow: hidden; }
         body.tv .draw-term { width: var(--tw); min-width: var(--tw); height: var(--cs); box-sizing: border-box;
-            padding: 0 calc(var(--cs) * 0.2) 0 calc(var(--cs) * 0.1); font-size: calc(var(--cs) * 0.68);
+            padding: 0 0 0 calc(var(--cs) * 0.1); font-size: calc(var(--cs) * 0.72);
             line-height: var(--cs); white-space: nowrap; overflow: hidden; text-align: left; }
         body.tv .header-row .draw-term { padding-left: calc(var(--cs) * 0.5); }
         body.tv .draw-term .high-low, body.tv .draw-term .odd-even { width: calc(var(--cs) * 0.86); height: calc(var(--cs) * 0.86);
@@ -854,7 +854,7 @@
         if (/[?&]tv=1/.test(location.search)) {
             const fit = () => {
                 const W = document.documentElement.clientWidth - 12, H = window.innerHeight;
-                const cs = Math.max(8, Math.floor(W * 0.9 / 80));           // 每格邊長（正方形）
+                const cs = Math.max(4, W / 86.8);                         // 每格邊長（正方形）；期數欄約佔 6.8 格寬
                 document.body.style.setProperty('--cs', cs + 'px');
                 document.body.style.setProperty('--tw', (W - cs * 80) + 'px'); // 剩下的寬度給期數欄
                 const rows = Math.floor((H - W * 0.045 - cs * 2) / cs);       // 扣掉號碼球列與表頭
