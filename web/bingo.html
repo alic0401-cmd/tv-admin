@@ -836,24 +836,35 @@
         body.tv .latest-term { font-size: 1.5vw; min-width: 0; margin-right: 0.3vw; }
         body.tv .latest-info { font-size: 1.9vw; gap: 0.4vw; }
         body.tv .number-ball { width: 3.3vw; height: 3.3vw; margin: 0 0.05vw; font-size: 1.75vw; flex-shrink: 0; }
-        /* 表格：期數欄與號碼表寬度對齊，80 格剛好放滿一行、不變形 */
+        /* 表格：格子一律正方形，大小由螢幕寬度算出（--cs 每格邊長、--tw 期數欄寬），80 格剛好放滿 */
         body.tv .result-row { overflow: hidden; }
-        body.tv .draw-term { width: 11vw; min-width: 11vw; box-sizing: border-box; padding: 0 0.4vw 0 0.2vw;
-            font-size: 1.15vw; line-height: 1.75vw; white-space: nowrap; text-align: left; }
-        body.tv .header-row .draw-term { padding-left: 0.8vw; width: 11vw; }
-        body.tv .draw-term .high-low, body.tv .draw-term .odd-even { width: 1.5vw; height: 1.5vw; line-height: 1.5vw;
-            font-size: 1.1vw; margin-left: 0.2vw; vertical-align: middle; }
-        body.tv .number-table { width: calc(100% - 11vw); }
-        body.tv .number-cell { aspect-ratio: auto; height: 1.75vw; padding: 0; font-size: 0.82vw; line-height: 1;
-            letter-spacing: -0.04em; overflow: hidden; }
+        body.tv .draw-term { width: var(--tw); min-width: var(--tw); height: var(--cs); box-sizing: border-box;
+            padding: 0 calc(var(--cs) * 0.2) 0 calc(var(--cs) * 0.1); font-size: calc(var(--cs) * 0.68);
+            line-height: var(--cs); white-space: nowrap; overflow: hidden; text-align: left; }
+        body.tv .header-row .draw-term { padding-left: calc(var(--cs) * 0.5); }
+        body.tv .draw-term .high-low, body.tv .draw-term .odd-even { width: calc(var(--cs) * 0.86); height: calc(var(--cs) * 0.86);
+            line-height: calc(var(--cs) * 0.86); font-size: calc(var(--cs) * 0.62); margin-left: calc(var(--cs) * 0.12);
+            border-radius: calc(var(--cs) * 0.15); vertical-align: middle; }
+        body.tv .number-table { width: calc(var(--cs) * 80); flex: none; }
+        body.tv .number-cell { width: var(--cs); height: var(--cs); aspect-ratio: auto; padding: 0; box-sizing: border-box;
+            font-size: calc(var(--cs) * 0.56); line-height: 1; letter-spacing: -0.03em; overflow: hidden; }
         .latest-numbers:empty { display: none; } /* 還沒抓到號碼時不顯示空白圓框 */
     </style>
     <script>
         if (/[?&]tv=1/.test(location.search)) {
+            const fit = () => {
+                const W = document.documentElement.clientWidth - 12, H = window.innerHeight;
+                const cs = Math.max(8, Math.floor(W * 0.9 / 80));           // 每格邊長（正方形）
+                document.body.style.setProperty('--cs', cs + 'px');
+                document.body.style.setProperty('--tw', (W - cs * 80) + 'px'); // 剩下的寬度給期數欄
+                const rows = Math.floor((H - W * 0.045 - cs * 2) / cs);       // 扣掉號碼球列與表頭
+                return Math.min(50, Math.max(10, rows));
+            };
             document.addEventListener('DOMContentLoaded', () => {
                 document.body.classList.add('tv');
-                document.getElementById('query-count').value = 30;
+                document.getElementById('query-count').value = fit();
             });
+            window.addEventListener('resize', fit);
         }
     </script>
 </head>
