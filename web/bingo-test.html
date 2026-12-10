@@ -854,7 +854,7 @@
         if (/[?&]tv=1/.test(location.search)) {
             const fit = () => {
                 const W = document.documentElement.clientWidth - 12, H = window.innerHeight;
-                const cs = Math.max(8, Math.floor(W / 87));                 // 每格邊長（正方形）；期數欄約佔 7 格寬
+                const cs = Math.max(4, W / 86.8);                         // 每格邊長（正方形）；期數欄約佔 6.8 格寬
                 document.body.style.setProperty('--cs', cs + 'px');
                 document.body.style.setProperty('--tw', (W - cs * 80) + 'px'); // 剩下的寬度給期數欄
                 const rows = Math.floor((H - W * 0.045 - cs * 2) / cs);       // 扣掉號碼球列與表頭
