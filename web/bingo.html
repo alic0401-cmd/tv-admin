@@ -831,6 +831,7 @@
         body.tv { overflow: hidden; padding: 6px; }
         body.tv h1, body.tv .controls, body.tv #update-status { display: none; }
         body.tv .latest-numbers { margin: 4px 0 8px; max-width: 98%; }
+        .latest-numbers:empty { display: none; } /* 還沒抓到號碼時不顯示空白圓框 */
     </style>
     <script>
         if (/[?&]tv=1/.test(location.search)) {
