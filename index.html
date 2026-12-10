@@ -77,6 +77,11 @@
   .opt .t b{display:block;font-size:16px}
   .opt .t span{font-size:13px;color:var(--mute)}
   .opt input[type=number]{width:80px;border:1px solid var(--line);border-radius:8px;padding:8px;font-size:16px;text-align:center}
+  .wb{display:flex;gap:8px;padding:6px 18px;align-items:center}
+  .wb input{border:1px solid var(--line);border-radius:8px;padding:8px;font-size:15px}
+  .wb .wn{width:120px;flex:none}
+  .wb .wu{flex:1;min-width:0}
+  .wb button{border:0;background:none;color:var(--accent);font-size:20px;cursor:pointer;min-width:40px;min-height:40px}
   .off-st{padding:4px 18px 8px;font-size:14px}
   .off-st div{display:flex;gap:8px;padding:6px 0;border-top:1px dashed var(--line)}
   .off-st div b{width:120px;flex:none}
@@ -130,6 +135,9 @@
     <h2>輪播設定<button id="closeSet" aria-label="關閉">×</button></h2>
     <h3>要在電視上顯示的畫面（改了會自動儲存，電視 5 分鐘內套用）</h3>
     <div id="setList"></div>
+    <h3>網頁來源（可以指定給電視播的網頁）</h3>
+    <div id="webList"></div>
+    <div class="acts"><button class="btn" id="webAdd" style="background:#6b7380">＋ 新增網頁</button><button class="btn" id="webSave">儲存網頁清單</button></div>
     <h3>台灣彩券官網資料</h3>
     <div class="off-st" id="offSt"></div>
     <div class="acts"><button class="btn" id="refreshOff">🔄 立即從官網更新</button><span class="status" id="setStatus" style="color:var(--mute)"></span></div>
@@ -369,7 +377,25 @@
 
   /* ───── 輪播設定 ───── */
   let settings = [];
+  let webs = [];
+  function renderWebs() {
+    $('webList').innerHTML = webs.map((w, i) => '<div class="wb"><input class="wn" data-i="' + i + '" data-f="name" value="' + esc(w.name) + '" placeholder="名稱">' +
+      '<input class="wu" data-i="' + i + '" data-f="url" value="' + esc(w.url) + '" placeholder="https://…"><button data-del="' + i + '" title="刪除">×</button></div>').join('') ||
+      '<div class="wb"><span style="color:var(--mute)">還沒有網頁，按「新增網頁」。</span></div>';
+  }
+  $('webList').addEventListener('input', e => { const i = e.target.dataset.i; if (i !== undefined) webs[i][e.target.dataset.f] = e.target.value; });
+  $('webList').addEventListener('click', e => { const i = e.target.dataset.del; if (i !== undefined) { webs.splice(Number(i), 1); renderWebs(); } });
+  $('webAdd').addEventListener('click', () => { webs.push({ name: '', url: '' }); renderWebs(); });
+  $('webSave').addEventListener('click', async () => {
+    const bad = webs.find(w => w.name.trim() && !/^https?:\/\//i.test(w.url.trim()));
+    if (bad) { $('setStatus').textContent = '⚠ 「' + bad.name + '」的網址要用 http:// 或 https:// 開頭'; return; }
+    $('setStatus').textContent = '儲存中…';
+    try { renderSettings(await call('setWebs', { webs: webs.filter(w => w.name.trim()) })); $('setStatus').textContent = '✓ 網頁清單已儲存，試算表下拉選單也會一起更新'; }
+    catch (err) { if (err.message !== 'auth') $('setStatus').textContent = '⚠ ' + err.message; }
+  });
+
   function renderSettings(j) {
+    if (j.webs) { webs = j.webs.map(w => ({ name: w.name, url: w.url })); renderWebs(); }
     settings = j.settings || [];
     $('setList').innerHTML = settings.map((o, i) => '<div class="opt"><div class="t"><b>' + esc(o.label) + '</b><span>' + esc(o.desc) + '</span></div>' +
       (o.type === 'switch'
@@ -414,7 +440,7 @@
     let last = null, html = '';
     devices.forEach((d, i) => {
       if (d.store !== last) { html += '<div class="grp">' + esc(nameOf(d.store)) + '</div>'; last = d.store; }
-      const opts = ['輪播', '運彩廣告'].concat(d.hdmi.length ? d.hdmi.map(h => h.n) : ['HDMI 1', 'HDMI 2']);
+      const opts = ['輪播', '運彩廣告'].concat(d.hdmi.length ? d.hdmi.map(h => h.n) : ['HDMI 1', 'HDMI 2']).concat(d.webs || []);
       const chips = opts.map(o => '<button class="chip' + (d.source === o ? ' on' : '') + '" data-i="' + i + '" data-src="' + esc(o) + '">' + esc(o) +
         (o === '運彩廣告' && d.native && !d.hasSports ? '？' : '') + '</button>').join('');
       html += '<div class="dv"><div class="hd"><span class="dot' + (d.online ? ' on' : '') + '"></span>' +
